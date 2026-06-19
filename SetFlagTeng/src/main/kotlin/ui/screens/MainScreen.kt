@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,8 +17,6 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,14 +36,13 @@ import viewmodel.MainViewModel
 
 @Composable
 fun MainScreen(viewModel: MainViewModel) {
-    val device = viewModel.selectedDevice.collectAsState().value
+    val connectedDevices = viewModel.connectedDevices.collectAsState().value
     val flags = viewModel.flags.collectAsState().value
     val logs = viewModel.logs.collectAsState().value
     val isExecuting = viewModel.isExecuting.collectAsState().value
     val progress = viewModel.progress.collectAsState().value
     val selectedCount = viewModel.selectedCount.collectAsState().value
     val summary = viewModel.executionSummary.collectAsState().value
-    val showExecutionInfo = remember { mutableStateOf(true) }
 
     Column(
         modifier = Modifier
@@ -55,100 +51,50 @@ fun MainScreen(viewModel: MainViewModel) {
     ) {
         // Header
         DeviceStatusBar(
-            device = device,
-            onRefresh = { viewModel.refreshDevice() }
+            devices = connectedDevices,
+            onRefresh = { viewModel.refreshDevices() },
+            isExecuting = isExecuting
         )
 
         Divider(color = Color(0xFF2C3E50), thickness = 1.dp)
 
-        // Main Content - 2 Columns (50/50)
-        Row(
+        // Flags Section
+        FlagListPanel(
+            flags = flags,
+            selectedCount = selectedCount,
+            isExecuting = isExecuting,
+            onToggleFlag = { viewModel.toggleFlag(it) },
+            onSelectAll = { viewModel.selectAll() },
+            onClearAll = { viewModel.clearAll() },
             modifier = Modifier
-                .weight(1f)
                 .fillMaxWidth()
+                .weight(11f)
+                .padding(16.dp)
+        )
+
+        Divider(color = Color(0xFF2C3E50), thickness = 1.dp)
+
+        // Execution Info Section
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(6f)
+                .padding(16.dp)
         ) {
-            // Left Column - Flags
-            FlagListPanel(
-                flags = flags,
-                selectedCount = selectedCount,
-                isExecuting = isExecuting,
-                onToggleFlag = { viewModel.toggleFlag(it) },
-                onSelectAll = { viewModel.selectAll() },
-                onClearAll = { viewModel.clearAll() },
+            Text(
+                "Execution Info",
+                fontSize = 14.sp,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+
+            ExecutionInfoPanel(
+                logs = logs,
                 modifier = Modifier
-                    .fillMaxHeight()
                     .weight(1f)
-                    .padding(16.dp)
+                    .fillMaxWidth()
             )
-
-            Divider(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .padding(vertical = 16.dp),
-                color = Color(0xFF2C3E50),
-                thickness = 1.dp
-            )
-
-            // Right Column - Execution Info (Ocultável)
-            if (showExecutionInfo.value) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .weight(1f)
-                        .padding(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "Execution Info",
-                            fontSize = 14.sp,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Button(
-                            onClick = { showExecutionInfo.value = false },
-                            colors = ButtonDefaults.buttonColors(
-                                backgroundColor = Color(0xFF2C3E50)
-                            ),
-                            modifier = Modifier.padding(0.dp)
-                        ) {
-                            Text("✕", color = Color.White, fontSize = 12.sp)
-                        }
-                    }
-
-                    ExecutionInfoPanel(
-                        logs = logs,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                    )
-                }
-            } else {
-                // Show toggle button when hidden
-                Column(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .weight(1f)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Button(
-                        onClick = { showExecutionInfo.value = true },
-                        colors = ButtonDefaults.buttonColors(
-                            backgroundColor = Color(0xFF2C3E50)
-                        )
-                    ) {
-                        Text("Show Execution Info", color = Color.White, fontSize = 12.sp)
-                    }
-                }
-            }
         }
 
         Divider(color = Color(0xFF2C3E50), thickness = 1.dp)
@@ -160,6 +106,13 @@ fun MainScreen(viewModel: MainViewModel) {
                 totalCount = flags.count { it.isSelected },
                 currentIndex = (progress * flags.count { it.isSelected }) / 100
             )
+        } else if (summary != null) {
+            ExecutionSummaryCard(
+                summary = summary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            )
         }
 
         // Buttons
@@ -169,6 +122,17 @@ fun MainScreen(viewModel: MainViewModel) {
                 .padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            Button(
+                onClick = { viewModel.navigateToEditor() },
+                enabled = !isExecuting,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(
+                    backgroundColor = Color(0xFF2C3E50)
+                )
+            ) {
+                Text("Manage Flags", color = Color.White, fontSize = 12.sp)
+            }
+
             Button(
                 onClick = { viewModel.clearLogs() },
                 modifier = Modifier.weight(1f),
@@ -181,7 +145,7 @@ fun MainScreen(viewModel: MainViewModel) {
 
             Button(
                 onClick = { viewModel.executeSelectedFlags() },
-                enabled = device != null && !isExecuting,
+                enabled = connectedDevices.isNotEmpty() && !isExecuting,
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(
                     backgroundColor = Color(0xFFFFFFFF),

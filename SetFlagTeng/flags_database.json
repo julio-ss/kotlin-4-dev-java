@@ -1,0 +1,50 @@
+[
+  {
+    "id": "flag_1",
+    "name": "Current Flag",
+    "description": "Write Current Flag",
+    "command": "adb shell ft info_w 471 1 1"
+  },
+  {
+    "id": "flag_2",
+    "name": "Bluetooth Flag",
+    "description": "Enable Bluetooth Factory Flag",
+    "command": "adb shell ft info_w 60 1 1"
+  },
+  {
+    "id": "flag_3",
+    "name": "FT Flag",
+    "description": "Enable FT Factory Flag",
+    "command": "adb shell ft info_w 61 1 1"
+  },
+  {
+    "id": "flag_4",
+    "name": "PCBAMMI Flag",
+    "description": "Enable PCBAMMI Factory Flag",
+    "command": "adb shell ft info_w 53 1 1"
+  },
+  {
+    "id": "flag_5",
+    "name": "MMI1 Flag",
+    "description": "Enable MMI1 Factory Flag",
+    "command": "adb shell ft info_w 55 1 1"
+  },
+  {
+    "id": "flag_6",
+    "name": "Aging Test",
+    "description": "Enable Aging Test",
+    "command": "adb shell ft info_w 56 1 1"
+  },
+  {
+    "id": "flag_7",
+    "name": "MMI2 Flag",
+    "description": "Enable MMI2 Factory Flag",
+    "command": "adb shell ft info_w 54 1 1"
+  },
+  {
+    "id": "flag_8",
+    "name": "Coupling Flag",
+    "description": "Enable Coupling Flag",
+    "command": "adb shell ft info_w 62 1 1"
+  }
+]
