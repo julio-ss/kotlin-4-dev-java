@@ -63,7 +63,7 @@ class LiveServerIT {
         val product = admin.createProduct(SaveProductRequest(so.id, "Terminal IT $suffix"))
 
         // arquivo de ~3,5 partes (tamanho de parte do servidor dev)
-        val content = Random(42).nextBytes(9 * 1024 * 1024 + 12345)
+        val content = Random.nextBytes(9 * 1024 * 1024 + 12345)
         val file = Files.createTempFile("fz-it", ".img").also { Files.write(it, content) }
         val sha = FileHasher.sha256(file)
         val desc = FileDescriptor("terminal-$suffix.img", sha, content.size.toLong())

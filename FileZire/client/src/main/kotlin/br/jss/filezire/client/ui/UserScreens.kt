@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -125,9 +124,7 @@ fun NotificationsScreen(app: AppController) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Novidades", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(unreadOnly, { unreadOnly = it }); Text("Só não lidas")
-            }
+            CheckRow("Só não lidas", unreadOnly, { unreadOnly = it })
             Spacer(Modifier.width(12.dp))
             OutlinedButton(onClick = { scope.launch { runCatching { api.markAllRead() }; app.refreshUnread(); list.reload() } }) { Text("Marcar todas como lidas") }
         }
@@ -188,10 +185,7 @@ fun PreferencesScreen(app: AppController) {
             LoadView(data) { (categories, subs) ->
                 val current = selected ?: subs
                 categories.forEach { c ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(c.id in current, { on -> selected = if (on) current + c.id else current - c.id })
-                        Text(c.name)
-                    }
+                    CheckRow(c.name, c.id in current, { on -> selected = if (on) current + c.id else current - c.id })
                 }
                 ErrorBanner(error)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -263,7 +257,7 @@ fun SearchScreen(app: AppController, query: String) {
 
 /** O servidor marca os termos encontrados com « ». */
 private fun highlight(snippet: String) = buildAnnotatedString {
-    var rest = snippet
+    var rest = snippet.replace(Regex("""(^|\s)[-*] """), "$1• ")
     while (true) {
         val start = rest.indexOf('«')
         val end = rest.indexOf('»', start + 1)

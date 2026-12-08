@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -112,7 +111,7 @@ fun UploadWizardScreen(app: AppController, productId: String, draftVersionId: St
             ErrorBanner(error)
 
             when (step) {
-                0 -> FilesStep(number, { number = it }, files, onNext = {
+                0 -> FilesStep(app, number, { number = it }, files, onNext = {
                     run {
                         conflicts = api.check(productId, number.trim(), files.map { it.descriptor() }).conflicts
                         reservationOn = false
@@ -203,7 +202,7 @@ private fun NavButtons(onBack: (() -> Unit)?, nextLabel: String, nextEnabled: Bo
 }
 
 @Composable
-private fun FilesStep(number: String, onNumber: (String) -> Unit, files: MutableList<LocalFile>, onNext: () -> Unit, busy: Boolean) {
+private fun FilesStep(app: AppController, number: String, onNumber: (String) -> Unit, files: MutableList<LocalFile>, onNext: () -> Unit, busy: Boolean) {
     val scope = rememberCoroutineScope()
     fun add(paths: List<String>, role: FileRole) {
         paths.filter { p -> files.none { it.path == p } }.forEach { p ->
@@ -223,8 +222,8 @@ private fun FilesStep(number: String, onNumber: (String) -> Unit, files: Mutable
             supportingText = { if (semverHint) Text("Fora do padrão 1.2.3 — será aceito, mas ordenado por data", color = Palette.Amber) },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { add(chooseFiles("Arquivo(s) principal(is)"), FileRole.MAIN) }) { Text("Adicionar arquivo principal") }
-            OutlinedButton(onClick = { add(chooseFiles("Anexos (manuais, documentação)"), FileRole.ATTACHMENT) }) { Text("Adicionar anexo") }
+            OutlinedButton(onClick = { add(app.filePicker("Arquivo(s) principal(is)", true), FileRole.MAIN) }) { Text("Adicionar arquivo principal") }
+            OutlinedButton(onClick = { add(app.filePicker("Anexos (manuais, documentação)", true), FileRole.ATTACHMENT) }) { Text("Adicionar anexo") }
         }
         if (files.isEmpty()) Text("Adicione pelo menos um arquivo principal (imagem, SDK, pacote…).", color = MaterialTheme.colorScheme.onSurfaceVariant)
         files.toList().forEach { f ->
@@ -280,10 +279,7 @@ private fun DuplicatesStep(
                 "A versão ficará identificada com ⚠ e a observação visível para todos.",
             style = MaterialTheme.typography.bodySmall,
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(reservationOn, onReservation)
-            Text("Duplicidade com ressalva")
-        }
+        CheckRow("Duplicidade com ressalva", reservationOn, onReservation)
         if (reservationOn) {
             val len = note.trim().length
             OutlinedTextField(
@@ -387,7 +383,7 @@ private fun MissingUploads(app: AppController, v: VersionDetailDto, tracked: Set
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${t.fileName} (${formatBytes(t.size)})", modifier = Modifier.weight(1f))
             OutlinedButton(onClick = {
-                val path = chooseFile("Selecione ${t.fileName}") ?: return@OutlinedButton
+                val path = app.filePicker("Selecione ${t.fileName}", false).firstOrNull() ?: return@OutlinedButton
                 scope.launch {
                     error = null
                     val p = Paths.get(path)

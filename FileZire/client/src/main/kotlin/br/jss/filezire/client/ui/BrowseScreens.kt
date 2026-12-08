@@ -166,7 +166,7 @@ fun VersionDetailScreen(app: AppController, versionId: String) {
             "discontinue" -> ReasonDialog(
                 "Descontinuar ${v.productName} ${v.number}",
                 "A versão continuará visível no histórico, marcada como descontinuada. Os assinantes da categoria serão avisados.",
-                "Descontinuar", 5,
+                "Descontinuar", 5, fieldLabel = "Motivo da descontinuação",
                 onConfirm = { reason -> dialog = null; act { api.discontinue(v.id, reason) } },
                 onDismiss = { dialog = null },
             )

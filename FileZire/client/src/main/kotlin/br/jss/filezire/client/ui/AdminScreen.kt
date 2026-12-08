@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -213,7 +212,7 @@ private fun CategoryDialog(c: CategoryDto?, onDismiss: () -> Unit, onSave: (Save
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it; if (c == null) slug = slugify(it) }, label = { Text("Nome") }, singleLine = true)
                 OutlinedTextField(slug, { slug = it }, label = { Text("Identificador (slug)") }, singleLine = true)
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(required, { required = it }); Text("Release notes obrigatório") }
+                CheckRow("Release notes obrigatório", required, { required = it })
             }
         },
         confirmButton = { TextButton(onClick = { onSave(SaveCategoryRequest(name.trim(), slug.trim(), required)) }, enabled = name.isNotBlank() && slug.isNotBlank()) { Text("Salvar") } },
@@ -310,9 +309,7 @@ private fun DefaultSubscriptionsTab(app: AppController) {
         LoadView(data) { (cats, subs) ->
             val current = selected ?: subs
             cats.forEach { c ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(c.id in current, { on -> selected = if (on) current + c.id else current - c.id }); Text(c.name)
-                }
+                CheckRow(c.name, c.id in current, { on -> selected = if (on) current + c.id else current - c.id })
             }
             Button(onClick = { act("Assinaturas padrão salvas") { api.setDefaultSubscriptions(current.toList()) } }) { Text("Salvar") }
         }
@@ -338,10 +335,52 @@ private fun AuditTab(app: AppController) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     MonoText(formatDate(e.at), Modifier.width(130.dp), size = 11)
                     Text(e.user ?: "sistema", Modifier.width(140.dp), style = MaterialTheme.typography.bodySmall)
-                    MonoText(e.action, Modifier.width(190.dp), size = 11)
-                    Text(listOfNotNull(e.targetType, e.details).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(auditLabel(e.action), Modifier.width(220.dp), style = MaterialTheme.typography.bodySmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
+                    Text(auditDetails(e.details), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
+    }
+}
+
+private val auditLabels = mapOf(
+    "LOGIN_SUCCESS" to "Login",
+    "LOGIN_FAILED" to "Login recusado",
+    "ACCOUNT_LOCKED" to "Conta bloqueada",
+    "PASSWORD_CHANGED" to "Senha alterada",
+    "REFRESH_REUSE_DETECTED" to "Sessão reutilizada (revogada)",
+    "ADMIN_BOOTSTRAPPED" to "Admin inicial criado",
+    "USER_CREATED" to "Usuário criado",
+    "USER_UPDATED" to "Usuário alterado",
+    "VERSION_CREATED" to "Rascunho criado",
+    "DUPLICATE_RESERVATION" to "Duplicidade com ressalva",
+    "FILE_UPLOADED" to "Arquivo enviado",
+    "UPLOAD_HASH_MISMATCH" to "Envio corrompido (descartado)",
+    "VERSION_PUBLISHED" to "Versão publicada",
+    "VERSION_DISCONTINUED" to "Versão descontinuada",
+    "RELEASE_NOTES_EDITED" to "Release notes corrigido",
+    "DRAFT_DELETED" to "Rascunho excluído",
+)
+
+private fun auditLabel(action: String) = auditLabels[action] ?: action
+
+private val detailNames = mapOf(
+    "number" to "versão", "size" to "tamanho", "sha256" to "SHA-256", "reason" to "motivo", "note" to "observação",
+    "login" to "login", "role" to "perfil", "product" to "produto", "files" to "arquivos",
+)
+
+/** Detalhes gravados em JSON viram "chave: valor"; hashes e ids são encurtados. */
+private fun auditDetails(details: String?): String {
+    if (details.isNullOrBlank()) return ""
+    val obj = runCatching { br.jss.filezire.client.api.ClientJson.parseToJsonElement(details) as? kotlinx.serialization.json.JsonObject }.getOrNull()
+        ?: return details
+    return obj.entries.joinToString(" · ") { (k, v) ->
+        val raw = (v as? kotlinx.serialization.json.JsonPrimitive)?.content ?: v.toString()
+        val value = when {
+            k == "size" -> raw.toLongOrNull()?.let { formatBytes(it) } ?: raw
+            raw.length >= 32 && raw.matches(Regex("[0-9a-fA-F-]+")) -> raw.take(12) + "…"
+            else -> raw
+        }
+        "${detailNames[k] ?: k}: $value"
     }
 }

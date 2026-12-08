@@ -37,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -194,5 +193,10 @@ private fun SnackbarHost(app: AppController, modifier: Modifier) {
         delay(4000)
         if (app.messages.isNotEmpty()) app.messages.removeAt(0)
     }
-    Snackbar(modifier = modifier.width(520.dp), action = { TextButton(onClick = { app.messages.removeAt(0) }) { Text("OK") } }) { Text(current) }
+    Surface(modifier.width(560.dp), shape = RoundedCornerShape(8.dp), color = Palette.Ink, shadowElevation = 6.dp) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(current, color = Color.White, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = { if (app.messages.isNotEmpty()) app.messages.removeAt(0) }) { Text("OK", color = Palette.TealSoft) }
+        }
+    }
 }

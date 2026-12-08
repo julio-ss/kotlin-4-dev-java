@@ -2,6 +2,7 @@ package br.jss.filezire.client.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,6 +71,15 @@ private val colors = lightColorScheme(
     primaryContainer = Palette.TealSoft,
     onPrimaryContainer = Palette.Ink,
     secondary = Palette.Slate,
+    secondaryContainer = Color(0xFFE3E8EE),
+    onSecondaryContainer = Palette.Ink,
+    // tons neutros para diálogos, menus e campos (o padrão do Material é lilás)
+    surfaceTint = Color.White,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF8F9FB),
+    surfaceContainer = Color(0xFFF5F7F9),
+    surfaceContainerHigh = Color(0xFFFFFFFF),
+    surfaceContainerHighest = Color(0xFFEDF0F4),
     background = Palette.Mist,
     surface = Color.White,
     surfaceVariant = Color(0xFFEDF0F4),
@@ -132,6 +142,19 @@ fun Chip(text: String, fg: Color, bg: Color) {
     )
 }
 
+/** Caixa de seleção com rótulo: clicar no texto também marca/desmarca. */
+@Composable
+fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = onChange)
+            .padding(end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Checkbox(checked, onCheckedChange = null)
+        Text(label)
+    }
+}
+
 @Composable
 fun Section(title: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     Surface(
@@ -187,6 +210,7 @@ fun ReasonDialog(
     explanation: String,
     confirmLabel: String,
     minLength: Int,
+    fieldLabel: String = "Motivo",
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -197,7 +221,7 @@ fun ReasonDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(explanation, style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), minLines = 3, supportingText = {
+                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(fieldLabel) }, minLines = 3, supportingText = {
                     Text("${text.trim().length}/$minLength caracteres no mínimo")
                 })
             }

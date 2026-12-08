@@ -56,8 +56,15 @@ sealed interface Route {
 data class DesktopToast(val title: String, val message: String, val versionId: String)
 
 /** Estado global do app e ciclo de vida da sessão. Toda a UI lê daqui. */
-class AppController(val scope: CoroutineScope) {
-    private val settingsStore = SettingsStore()
+class AppController(
+    val scope: CoroutineScope,
+    /** Pasta de dados local (%APPDATA%\FileZire). Testes usam uma pasta temporária. */
+    private val dataDir: java.nio.file.Path = AppDirs.root,
+) {
+    private val settingsStore = SettingsStore(dataDir.resolve("settings.json"))
+
+    /** Escolha de arquivos (diálogo nativo). Substituível em testes. */
+    var filePicker: (title: String, multiple: Boolean) -> List<String> = { title, multiple -> br.jss.filezire.client.ui.chooseFiles(title, null, multiple) }
     var settings by mutableStateOf(settingsStore.load())
         private set
 
@@ -127,7 +134,7 @@ class AppController(val scope: CoroutineScope) {
         if (!clean.startsWith("http://") && !clean.startsWith("https://")) return "Informe o endereço completo, ex.: https://filezire.empresa.local"
         val candidate = settings.copy(serverUrl = clean, caCertificatePath = caPath?.takeIf { it.isNotBlank() })
         val ok = runCatching {
-            ApiClient(clean, FileTokenStore(AppDirs.root), httpEngine(candidate)).use { it.http.get("$clean/health").status.isSuccess() }
+            ApiClient(clean, FileTokenStore(dataDir), httpEngine(candidate)).use { it.http.get("$clean/health").status.isSuccess() }
         }
         ok.exceptionOrNull()?.let { return "Não foi possível conectar: ${it.message ?: it::class.simpleName}" }
         if (ok.getOrNull() != true) return "O endereço respondeu, mas não parece ser um servidor FileZire"
@@ -144,7 +151,7 @@ class AppController(val scope: CoroutineScope) {
 
     private fun createApi() {
         api?.close()
-        api = ApiClient(settings.serverUrl, FileTokenStore(AppDirs.root), httpEngine(settings)).also {
+        api = ApiClient(settings.serverUrl, FileTokenStore(dataDir), httpEngine(settings)).also {
             it.onSessionExpired = { scope.launch { onSessionExpired() } }
         }
     }
@@ -190,7 +197,7 @@ class AppController(val scope: CoroutineScope) {
         sessionJobs.forEach { it.cancel() }
         sessionJobs.clear()
         val manager = transfers ?: TransferManager(
-            TransferStore(AppDirs.root.resolve("transfers.json")), UploadEngine(api), DownloadEngine(api), scope,
+            TransferStore(dataDir.resolve("transfers.json")), UploadEngine(api), DownloadEngine(api), scope,
         ).also { transfers = it }
         manager.start()
         sessionJobs += scope.launch {
