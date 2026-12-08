@@ -216,9 +216,52 @@ fun PreferencesScreen(app: AppController) {
             }
             Labeled("Servidor", app.settings.serverUrl)
             Labeled("Usuário", app.user?.let { "${it.displayName} (${it.login}) · ${roleName(it.role)}" })
+            var changing by remember { mutableStateOf(false) }
+            OutlinedButton(onClick = { changing = true }) { Text("Alterar minha senha") }
+            if (changing) ChangeOwnPasswordDialog(app) { changing = false }
             TextButton(onClick = app::changeServer) { Text("Trocar servidor") }
         }
     }
+}
+
+@Composable
+private fun ChangeOwnPasswordDialog(app: AppController, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var current by remember { mutableStateOf("") }
+    var new by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val pw = androidx.compose.ui.text.input.PasswordVisualTransformation()
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Alterar minha senha") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedTextField(current, { current = it }, label = { Text("Senha atual") }, singleLine = true, visualTransformation = pw)
+                androidx.compose.material3.OutlinedTextField(new, { new = it }, label = { Text("Nova senha (mín. 10 caracteres)") }, singleLine = true, visualTransformation = pw)
+                androidx.compose.material3.OutlinedTextField(confirm, { confirm = it }, label = { Text("Confirmar nova senha") }, singleLine = true, visualTransformation = pw)
+                ErrorBanner(error)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy && current.isNotEmpty() && new.isNotEmpty(), onClick = {
+                error = when {
+                    new.length < 10 -> "A nova senha deve ter pelo menos 10 caracteres"
+                    new != confirm -> "A confirmação não confere com a nova senha"
+                    else -> null
+                }
+                if (error == null) {
+                    busy = true
+                    scope.launch {
+                        try { app.changeOwnPassword(current, new); app.notify("Senha alterada"); onClose() } catch (e: Exception) { error = e.userMessage() }
+                        busy = false
+                    }
+                }
+            }) { Text("Salvar") }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } },
+    )
 }
 
 fun roleName(r: br.jss.filezire.shared.Role) = when (r) {

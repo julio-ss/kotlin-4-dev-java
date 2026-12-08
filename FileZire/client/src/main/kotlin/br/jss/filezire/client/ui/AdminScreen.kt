@@ -82,6 +82,7 @@ private fun UsersTab(app: AppController) {
     var editing by remember { mutableStateOf<UserDto?>(null) }
     var creating by remember { mutableStateOf(false) }
     var shownPassword by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var resetting by remember { mutableStateOf<UserDto?>(null) }
 
     Section("Usuários", trailing = { Button(onClick = { creating = true }) { Text("Novo usuário") } }) {
         LoadView(users) { list ->
@@ -93,10 +94,8 @@ private fun UsersTab(app: AppController) {
                         Text("${u.login} · ${roleName(u.role)}" + if (u.mustChangePassword) " · troca de senha pendente" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton(onClick = { editing = u }) { Text("Editar") }
-                    TextButton(onClick = {
-                        val pw = temporaryPassword()
-                        act("Senha redefinida") { api.updateUser(u.id, UpdateUserRequest(resetPassword = pw)); shownPassword = u.login to pw }
-                    }) { Text("Redefinir senha") }
+                    // A própria senha se troca em Preferências (redefinir aqui trancaria o admin fora).
+                    if (u.id != app.user?.id) TextButton(onClick = { resetting = u }) { Text("Redefinir senha") }
                     if (u.id != app.user?.id) TextButton(onClick = {
                         act(if (u.active) "Usuário desativado" else "Usuário reativado") { api.updateUser(u.id, UpdateUserRequest(active = !u.active)) }
                     }) { Text(if (u.active) "Desativar" else "Reativar") }
@@ -115,6 +114,19 @@ private fun UsersTab(app: AppController) {
             editing = null
             act("Usuário atualizado") { api.updateUser(u.id, UpdateUserRequest(displayName = name, role = role)) }
         }
+    }
+    resetting?.let { u ->
+        ConfirmDialog(
+            "Redefinir senha de ${u.login}",
+            "A senha atual de ${u.displayName} deixa de valer agora, as sessões abertas são encerradas e uma senha temporária será exibida uma única vez. No próximo acesso, a troca é obrigatória.",
+            "Redefinir",
+            onConfirm = {
+                resetting = null
+                val pw = temporaryPassword()
+                act("Senha redefinida") { api.updateUser(u.id, UpdateUserRequest(resetPassword = pw)); shownPassword = u.login to pw }
+            },
+            onDismiss = { resetting = null },
+        )
     }
     shownPassword?.let { (login, pw) ->
         AlertDialog(

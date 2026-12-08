@@ -76,6 +76,10 @@ class UserService(
                 throw ApiException.invalidState("Não é possível remover o último administrador ativo")
             }
         }
+        if (req.resetPassword != null && userId == adminId) {
+            // Redefinir a própria senha gera uma temporária e exige troca: o admin ficaria trancado fora.
+            throw ApiException.validation("Para trocar a sua própria senha, use \"Alterar minha senha\" em Preferências")
+        }
         req.resetPassword?.let(AuthService::validateNewPassword)
         val displayName = req.displayName?.let(::validDisplayName)
 

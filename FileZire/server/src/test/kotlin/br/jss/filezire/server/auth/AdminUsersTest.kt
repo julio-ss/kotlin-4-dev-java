@@ -69,6 +69,16 @@ class AdminUsersTest {
     }
 
     @Test
+    fun `admin cannot reset own password and lock himself out`() = env.test { client ->
+        val adminId = env.createUser("admin", Role.ADMIN)
+        val admin = client.login("admin")
+        val res = client.put("/admin/users/$adminId") { auth(admin); json(UpdateUserRequest(resetPassword = "temporaria-123")) }
+        assertEquals(HttpStatusCode.BadRequest, res.status)
+        assertEquals(ErrorCode.VALIDATION, res.body<ApiError>().code)
+        assertEquals(HttpStatusCode.OK, client.get("/admin/users") { auth(admin) }.status, "admin continua com acesso")
+    }
+
+    @Test
     fun `disabling a user blocks access token and refresh immediately`() = env.test { client ->
         env.createUser("admin", Role.ADMIN)
         val anaId = env.createUser("ana", Role.READER)

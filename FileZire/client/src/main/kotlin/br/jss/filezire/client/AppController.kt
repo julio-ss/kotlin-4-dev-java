@@ -175,6 +175,12 @@ class AppController(
         onLoggedIn()
     }
 
+    /** Troca voluntária (Preferências): mantém a sessão e a tela atual. */
+    suspend fun changeOwnPassword(current: String, new: String) {
+        api!!.changePassword(current, new)
+        user = api!!.currentUser
+    }
+
     suspend fun changePassword(current: String, new: String) {
         api!!.changePassword(current, new)
         onLoggedIn()
