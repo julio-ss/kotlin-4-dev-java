@@ -4,6 +4,7 @@ import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.sql.Database
+import org.jetbrains.exposed.sql.DatabaseConfig
 import org.jetbrains.exposed.sql.Transaction
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.sql.Connection
@@ -11,7 +12,8 @@ import javax.sql.DataSource
 
 /** Acesso ao banco: pool + migrações Flyway + instância Exposed explícita (sem estado global). */
 class Db(val dataSource: DataSource) {
-    val database: Database = Database.connect(dataSource)
+    // Sem repetição automática: cada operação de negócio roda uma vez e falha de forma explícita.
+    val database: Database = Database.connect(dataSource, databaseConfig = DatabaseConfig { defaultMaxAttempts = 1 })
 
     fun migrate() {
         Flyway.configure()
