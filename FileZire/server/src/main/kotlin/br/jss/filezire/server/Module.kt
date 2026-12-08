@@ -3,6 +3,7 @@ package br.jss.filezire.server
 import br.jss.filezire.server.auth.AUTH_ACCESS
 import br.jss.filezire.server.auth.adminUserRoutes
 import br.jss.filezire.server.auth.authRoutes
+import br.jss.filezire.server.catalog.catalogRoutes
 import br.jss.filezire.server.error.installErrorHandling
 import br.jss.filezire.shared.ApiError
 import br.jss.filezire.shared.ErrorCode
@@ -48,5 +49,6 @@ fun Application.fileZireModule(services: Services) {
         get("/health") { call.respond(mapOf("status" to "ok")) }
         authRoutes(services.auth)
         adminUserRoutes(services.users)
+        catalogRoutes(services.catalog)
     }
 }

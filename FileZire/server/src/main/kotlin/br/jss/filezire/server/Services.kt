@@ -6,6 +6,7 @@ import br.jss.filezire.server.auth.JwtService
 import br.jss.filezire.server.auth.PasswordHasher
 import br.jss.filezire.server.auth.RefreshTokenStore
 import br.jss.filezire.server.auth.UserService
+import br.jss.filezire.server.catalog.CatalogService
 import br.jss.filezire.server.db.Db
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,6 +25,7 @@ class Services(
     val refreshTokens = RefreshTokenStore(db, clock)
     val auth = AuthService(db, hasher, jwt, refreshTokens, audit, clock)
     val users = UserService(db, hasher, refreshTokens, audit, clock)
+    val catalog = CatalogService(db)
 }
 
 /** Executa código bloqueante (JDBC, disco) fora das threads de I/O do servidor. */

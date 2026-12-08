@@ -1,7 +1,16 @@
 package br.jss.filezire.server
 
+import br.jss.filezire.server.db.Categories
+import br.jss.filezire.server.db.Products
+import br.jss.filezire.server.db.ReleaseNotes
 import br.jss.filezire.server.db.Users
+import br.jss.filezire.server.db.VersionFiles
+import br.jss.filezire.server.db.Versions
+import br.jss.filezire.shared.FileRole
 import br.jss.filezire.shared.Role
+import br.jss.filezire.shared.VersionStatus
+import org.jetbrains.exposed.sql.insert
+import org.jetbrains.exposed.sql.selectAll
 import br.jss.filezire.shared.dto.LoginRequest
 import br.jss.filezire.shared.dto.TokenPair
 import io.ktor.client.HttpClient
@@ -64,6 +73,52 @@ class TestEnv {
                 it[createdAt] = OffsetDateTime.now(clock)
             }.value
         }
+
+    fun categoryId(slug: String): UUID = services.db.tx {
+        Categories.selectAll().where { Categories.slug eq slug }.single()[Categories.id].value
+    }
+
+    fun createProduct(name: String, categorySlug: String = "sistema-operacional"): UUID = services.db.tx {
+        Products.insertAndGetId {
+            it[categoryId] = Categories.selectAll().where { Categories.slug eq categorySlug }.single()[Categories.id]
+            it[Products.name] = name
+            it[description] = ""
+            it[active] = true
+        }.value
+    }
+
+    /** Cria versão direto no banco (atalho para testes de leitura). */
+    fun createVersion(
+        productId: UUID,
+        number: String,
+        createdBy: UUID,
+        status: VersionStatus = VersionStatus.PUBLISHED,
+        publishedAt: OffsetDateTime? = OffsetDateTime.now(clock),
+        files: List<Pair<String, String>> = emptyList(), // nome -> sha256
+    ): UUID = services.db.tx {
+        val id = Versions.insertAndGetId {
+            it[Versions.productId] = productId
+            it[Versions.number] = number
+            it[Versions.status] = status
+            it[Versions.createdBy] = createdBy
+            it[createdAt] = OffsetDateTime.now(clock)
+            it[lastActivityAt] = OffsetDateTime.now(clock)
+            if (status != VersionStatus.DRAFT) {
+                it[Versions.publishedBy] = createdBy
+                it[Versions.publishedAt] = publishedAt
+            }
+            it[duplicateReservation] = false
+        }.value
+        ReleaseNotes.insert {
+            it[versionId] = id; it[news] = ""; it[fixes] = ""; it[knownIssues] = ""; it[compatibility] = ""; it[freeText] = ""; it[revision] = 0
+        }
+        files.forEach { (name, sha) ->
+            VersionFiles.insert {
+                it[versionId] = id; it[sha256] = sha; it[size] = 1; it[VersionFiles.name] = name; it[role] = FileRole.MAIN
+            }
+        }
+        id
+    }
 
     fun test(block: suspend ApplicationTestBuilder.(HttpClient) -> Unit) = testApplication {
         application { fileZireModule(services) }
