@@ -13,12 +13,15 @@ import java.util.UUID
 
 /**
  * Layout em disco:
- * - `<root>/tmp/<uploadId>/<n>.part`  partes recebidas
+ * - `<tempDir>/<uploadId>/<n>.part`   partes recebidas (padrão: `<root>/tmp`)
  * - `<root>/blobs/ab/cd/<sha256>`      conteúdo definitivo
+ *
+ * [tempDir] pode ficar fora de [root] (ex.: root numa pasta sincronizada pelo OneDrive/SharePoint,
+ * partes temporárias em disco local para não serem sincronizadas).
  */
-class FileSystemBlobStorage(root: Path) : BlobStorage {
+class FileSystemBlobStorage(root: Path, tempDir: Path? = null) : BlobStorage {
     private val root: Path = root.toAbsolutePath().normalize()
-    private val tmp = this.root.resolve("tmp")
+    private val tmp = (tempDir ?: this.root.resolve("tmp")).toAbsolutePath().normalize()
     private val blobs = this.root.resolve("blobs")
 
     init {
@@ -83,7 +86,7 @@ class FileSystemBlobStorage(root: Path) : BlobStorage {
         // (no Windows, substituir um arquivo aberto para download falharia).
         if (!Files.exists(target)) {
             try {
-                Files.move(assembled, target, ATOMIC_MOVE)
+                moveIntoPlace(assembled, target)
             } catch (_: FileAlreadyExistsException) {
             } catch (_: java.nio.file.AccessDeniedException) {
                 if (!Files.exists(target)) throw IllegalStateException("Não foi possível gravar o blob $actual")
@@ -91,6 +94,25 @@ class FileSystemBlobStorage(root: Path) : BlobStorage {
         }
         discard(uploadId)
         return FinalizeResult.Ok(size, root.relativize(target).toString().replace('\\', '/'))
+    }
+
+    /**
+     * Move atômico quando possível. Se origem e destino estão em volumes diferentes, copia para um
+     * arquivo provisório ao lado do destino e renomeia, para nunca expor um blob pela metade.
+     */
+    private fun moveIntoPlace(source: Path, target: Path) {
+        try {
+            Files.move(source, target, ATOMIC_MOVE)
+        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            val staging = target.resolveSibling(target.fileName.toString() + ".incoming")
+            Files.copy(source, staging, REPLACE_EXISTING)
+            try {
+                Files.move(staging, target, ATOMIC_MOVE)
+            } finally {
+                Files.deleteIfExists(staging)
+            }
+            Files.deleteIfExists(source)
+        }
     }
 
     override fun open(sha256: String): Path = blobPath(sha256)

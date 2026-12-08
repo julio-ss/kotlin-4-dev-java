@@ -38,7 +38,7 @@ class Services(
     val auth = AuthService(db, hasher, jwt, refreshTokens, audit, clock)
     val users = UserService(db, hasher, refreshTokens, audit, clock)
     val catalog = CatalogService(db)
-    val storage: BlobStorage = FileSystemBlobStorage(config.storageDir)
+    val storage: BlobStorage = FileSystemBlobStorage(config.storageDir, config.tempDir)
     val versions = VersionService(db, storage, audit, clock, config.partSize, config.minFreeBytes)
     val uploads = UploadService(db, storage, audit, clock)
     val hub = EventHub()

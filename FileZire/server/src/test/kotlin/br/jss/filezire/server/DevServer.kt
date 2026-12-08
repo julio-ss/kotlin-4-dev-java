@@ -11,7 +11,8 @@ import java.nio.file.Paths
  * NÃO usar em produção.
  */
 fun main() {
-    val base = Paths.get("build/dev").toAbsolutePath()
+    // FILEZIRE_DEV_DIR: pasta do banco embutido (padrão build/dev). FILEZIRE_STORAGE_DIR/TEMP_DIR/PORT podem ser sobrescritos.
+    val base = Paths.get(System.getenv("FILEZIRE_DEV_DIR") ?: "build/dev").toAbsolutePath()
     val pgDir = Files.createDirectories(base.resolve("pg"))
     val pg = EmbeddedPostgres.builder()
         .setDataDirectory(pgDir)
@@ -28,11 +29,11 @@ fun main() {
             "FILEZIRE_JWT_SECRET" to "dev-only-secret-do-not-use-in-production!!",
             "FILEZIRE_ADMIN_PASSWORD" to "admin-dev-123",
             "FILEZIRE_MIN_FREE_BYTES" to (1024L * 1024 * 1024).toString(),
-        ) + System.getenv().filterKeys { it == "FILEZIRE_PORT" }
+        ) + System.getenv().filterKeys { it in setOf("FILEZIRE_PORT", "FILEZIRE_STORAGE_DIR", "FILEZIRE_TEMP_DIR") }
     )
     val db = Db.pooled(config.dbUrl, config.dbUser, config.dbPassword).also { it.migrate() }
     val services = Services(config, db)
     services.auth.bootstrapAdmin(config.adminLogin, config.adminPassword)
-    println("FileZire DEV em http://localhost:${config.port}  (admin / admin-dev-123)")
+    println("FileZire DEV em http://localhost:${config.port}  (admin / admin-dev-123)  arquivos em ${config.storageDir.toAbsolutePath()}")
     startServer(config, services) { fileZireModule(services) }
 }

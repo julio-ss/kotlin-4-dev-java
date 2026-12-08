@@ -18,6 +18,8 @@ data class Config(
     val partSize: Long,
     val minFreeBytes: Long,
     val tls: TlsConfig?,
+    /** Envios em andamento. Padrão: `<storageDir>/tmp`. Útil quando storageDir é uma pasta sincronizada (OneDrive). */
+    val tempDir: Path? = null,
 ) {
     companion object {
         const val DEFAULT_PART_SIZE = 8L * 1024 * 1024
@@ -53,6 +55,7 @@ data class Config(
                 partSize = partSize,
                 minFreeBytes = long("MIN_FREE_BYTES", DEFAULT_MIN_FREE_BYTES),
                 tls = tls,
+                tempDir = opt("TEMP_DIR")?.let { Paths.get(it) },
             )
         }
     }

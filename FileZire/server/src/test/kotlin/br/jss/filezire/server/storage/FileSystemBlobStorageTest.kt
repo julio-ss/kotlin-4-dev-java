@@ -71,4 +71,21 @@ class FileSystemBlobStorageTest {
         assertTrue(storage.exists(sha))
         assertTrue(storage.freeBytes() > 0)
     }
+
+    @Test
+    fun `temp dir outside root keeps partial uploads out of the synced folder`() {
+        val synced = Files.createTempDirectory("onedrive-like")
+        val local = Files.createTempDirectory("local-tmp")
+        val st = FileSystemBlobStorage(synced, local)
+        val id = UUID.randomUUID()
+        parts.forEachIndexed { i, p -> assertEquals(PartResult.Ok, st.writePart(id, i, p.inputStream(), p.size.toLong(), sha256Hex(p))) }
+        assertTrue(Files.exists(local.resolve("$id/0.part")))
+        assertFalse(Files.exists(synced.resolve("tmp")), "nada de partes na pasta sincronizada")
+        assertIs<FinalizeResult.Ok>(st.finalize(id, parts.size, sha))
+        assertContentEquals(content, st.open(sha).readBytes())
+        assertFalse(Files.exists(local.resolve(id.toString())))
+        Files.list(synced.resolve("blobs/${sha.take(2)}/${sha.substring(2, 4)}")).use { files ->
+            assertEquals(listOf(sha), files.map { it.fileName.toString() }.toList(), "nenhum arquivo provisório sobrando")
+        }
+    }
 }
