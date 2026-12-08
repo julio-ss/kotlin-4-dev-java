@@ -4,7 +4,11 @@ import br.jss.filezire.server.auth.AUTH_ACCESS
 import br.jss.filezire.server.auth.adminUserRoutes
 import br.jss.filezire.server.auth.authRoutes
 import br.jss.filezire.server.catalog.catalogRoutes
+import br.jss.filezire.server.upload.downloadRoutes
+import br.jss.filezire.server.upload.uploadRoutes
 import br.jss.filezire.server.version.versionRoutes
+import io.ktor.server.plugins.partialcontent.PartialContent
+import io.ktor.server.plugins.defaultheaders.DefaultHeaders
 import br.jss.filezire.server.error.installErrorHandling
 import br.jss.filezire.shared.ApiError
 import br.jss.filezire.shared.ErrorCode
@@ -31,6 +35,8 @@ val AppJson = Json {
 fun Application.fileZireModule(services: Services) {
     install(ContentNegotiation) { json(AppJson) }
     install(CallLogging) { level = Level.INFO }
+    install(DefaultHeaders) { header("X-Content-Type-Options", "nosniff") }
+    install(PartialContent)
     installErrorHandling()
 
     install(Authentication) {
@@ -52,5 +58,7 @@ fun Application.fileZireModule(services: Services) {
         adminUserRoutes(services.users)
         catalogRoutes(services.catalog)
         versionRoutes(services.versions)
+        uploadRoutes(services.uploads)
+        downloadRoutes(services.db, services.storage)
     }
 }

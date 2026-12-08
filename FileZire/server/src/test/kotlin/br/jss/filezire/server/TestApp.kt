@@ -54,7 +54,7 @@ class TestEnv {
         jwtSecret = "test-secret-with-at-least-32-bytes!!",
         adminLogin = "admin",
         adminPassword = null,
-        partSize = Config.DEFAULT_PART_SIZE,
+        partSize = 1024, // partes pequenas: testes exercitam vários pedaços com arquivos pequenos
         minFreeBytes = 0,
         tls = null,
     )

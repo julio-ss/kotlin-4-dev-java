@@ -46,3 +46,13 @@ application {
 tasks.test {
     useJUnitPlatform()
 }
+
+// Servidor de desenvolvimento com PostgreSQL embutido (sem instalar banco). Ver DevServer.kt.
+tasks.register<JavaExec>("runDev") {
+    group = "application"
+    description = "Sobe o servidor com PostgreSQL embutido e dados em build/dev"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("br.jss.filezire.server.DevServerKt")
+    workingDir = projectDir
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
+}

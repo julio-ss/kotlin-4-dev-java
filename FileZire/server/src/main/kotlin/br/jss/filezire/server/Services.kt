@@ -10,6 +10,7 @@ import br.jss.filezire.server.catalog.CatalogService
 import br.jss.filezire.server.db.Db
 import br.jss.filezire.server.storage.BlobStorage
 import br.jss.filezire.server.storage.FileSystemBlobStorage
+import br.jss.filezire.server.upload.UploadService
 import br.jss.filezire.server.version.VersionService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,6 +32,10 @@ class Services(
     val catalog = CatalogService(db)
     val storage: BlobStorage = FileSystemBlobStorage(config.storageDir)
     val versions = VersionService(db, storage, audit, clock, config.partSize, config.minFreeBytes)
+    val uploads = UploadService(db, storage, audit, clock)
+
+    /** Tarefas periódicas (limpeza etc.). Chamado só pelo servidor real, não pelos testes. */
+    fun startBackgroundJobs() {}
 }
 
 /** Executa código bloqueante (JDBC, disco) fora das threads de I/O do servidor. */
