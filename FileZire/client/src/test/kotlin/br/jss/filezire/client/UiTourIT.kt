@@ -54,8 +54,7 @@ class UiTourIT {
         val productName = "Terminal POS X9"
         // produto de demonstração (criado uma vez)
         runBlocking {
-            ApiClient(url!!, InMemoryTokenStore(), CIO.create()).use { api ->
-                api.login("admin", adminPassword)
+            adminApi().use { api ->
                 val so = api.categories().first { it.slug == "sistema-operacional" }
                 if (api.products(so.id).none { it.name == productName }) {
                     api.createProduct(SaveProductRequest(so.id, productName, "Terminal de pagamento com Android 13"))
@@ -188,8 +187,7 @@ class UiTourIT {
         assumeTrue(url != null, "FILEZIRE_IT_URL não definido")
         val login = "leitor" + System.currentTimeMillis().toString(36)
         runBlocking {
-            ApiClient(url!!, InMemoryTokenStore(), CIO.create()).use { api ->
-                api.login("admin", adminPassword)
+            adminApi().use { api ->
                 api.createUser(br.jss.filezire.shared.dto.CreateUserRequest(login, "Maria Leitora", br.jss.filezire.shared.Role.READER, "temporaria-123"))
             }
         }
@@ -230,6 +228,7 @@ class UiTourIT {
             waitIdleLoad()
             save("leitor-produto")
             check(onAllNodesWithText("Nova versão").fetchSemanticsNodes().isEmpty()) { "Leitor não deveria ver Nova versão" }
+            check(onAllNodes(androidx.compose.ui.test.hasContentDescription("Adicionar arquivo", substring = true)).fetchSemanticsNodes().isEmpty()) { "Leitor não deveria ver Adicionar arquivo" }
             onAllNodesWithText("Publicada")[0].performClick()
             waitText("Arquivos (", substring = true)
             waitIdleLoad()
@@ -246,6 +245,64 @@ class UiTourIT {
             save("leitor-menu")
             check(onAllNodesWithText("Administração").fetchSemanticsNodes().isEmpty()) { "Leitor não deveria ver Administração" }
         }
+    }
+
+    @Test
+    fun addFileFromCategory() {
+        assumeTrue(url != null, "FILEZIRE_IT_URL não definido")
+        adminApi().close() // garante a senha do admin definida
+        val dir = Files.createTempDirectory("fz-ui-add")
+        val manual = dir.resolve("manual-pos-x9-rev-b.pdf").also { Files.write(it, Random.nextBytes(300 * 1024)) }
+        val app = AppController(CoroutineScope(SupervisorJob() + Dispatchers.Default), dir)
+        app.filePicker = { _, _ -> listOf(manual.toString()) }
+        val productName = "POS X9 " + System.currentTimeMillis().toString(36)
+        runDesktopComposeUiTest(1280, 860) {
+            setContent { FileZireTheme { if (app.screen == AppScreen.Main) MainShell(app) else LoginScreen(app) } }
+            runBlocking { app.connect(url!!, null); app.login("admin", adminPassword) }
+            waitText("CATÁLOGO")
+            // "+" ao lado de Manual na barra lateral
+            onNode(androidx.compose.ui.test.hasContentDescription("Adicionar arquivo em Manual")).performClick()
+            waitText("Adicionar arquivo em Manual")
+            waitIdleLoad()
+            save("add-1-escolher-produto")
+            click("Novo produto")
+            waitText("Novo produto em Manual")
+            field("Nome").performTextInput(productName)
+            save("add-2-novo-produto")
+            click("Cadastrar")
+            waitText("Número da versão")
+            save("add-3-produto-escolhido")
+            field("Número da versão").performTextInput("Rev. B")
+            click("Adicionar arquivo principal")
+            waitText("manual-pos-x9-rev-b.pdf"); waitText("KB · ", substring = true, timeout = 30_000)
+            click("Verificar duplicidade")
+            waitText("Nenhuma duplicidade", substring = true)
+            click("Continuar")
+            waitText("Release notes (opcional)")
+            save("add-4-notes-opcional")
+            click("Revisar")
+            click("Criar e enviar")
+            waitUntil(timeoutMillis = 60_000) { onAllNodesWithText("Aguardando o envio", substring = true).fetchSemanticsNodes().isEmpty() && onAllNodesWithText("Publicar versão").fetchSemanticsNodes().isNotEmpty() }
+            click("Publicar versão")
+            waitText("Publicada")
+            save("add-5-publicado")
+            // a categoria lista o produto com a última versão
+            app.navigate(Route.Category(runBlocking { app.api!!.categories().first { it.name == "Manual" }.id }))
+            waitText(productName)
+            waitIdleLoad()
+            save("add-6-categoria")
+        }
+    }
+
+    /** Admin logado; num banco novo, faz a troca obrigatória da senha inicial para [adminPassword]. */
+    private fun adminApi(): ApiClient = runBlocking {
+        val api = ApiClient(url!!, InMemoryTokenStore(), CIO.create())
+        val ok = runCatching { api.login("admin", adminPassword) }.isSuccess
+        if (!ok) {
+            api.login("admin", "admin-dev-123")
+            api.changePassword("admin-dev-123", adminPassword)
+        }
+        api
     }
 
     // ---------- auxiliares ----------

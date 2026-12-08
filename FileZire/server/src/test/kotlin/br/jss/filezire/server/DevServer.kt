@@ -14,10 +14,12 @@ fun main() {
     // FILEZIRE_DEV_DIR: pasta do banco embutido (padrão build/dev). FILEZIRE_STORAGE_DIR/TEMP_DIR/PORT podem ser sobrescritos.
     val base = Paths.get(System.getenv("FILEZIRE_DEV_DIR") ?: "build/dev").toAbsolutePath()
     val pgDir = Files.createDirectories(base.resolve("pg"))
+    // Porta livre escolhida a cada partida (FILEZIRE_DEV_PG_PORT fixa uma). Porta fixa compartilhada fazia um
+    // segundo servidor de dev "subir" conectado ao banco do primeiro, que já ocupava a porta.
     val pg = EmbeddedPostgres.builder()
         .setDataDirectory(pgDir)
         .setCleanDataDirectory(false)
-        .setPort(54329)
+        .apply { System.getenv("FILEZIRE_DEV_PG_PORT")?.toIntOrNull()?.let { setPort(it) } }
         .start()
     Runtime.getRuntime().addShutdownHook(Thread { pg.close() })
 

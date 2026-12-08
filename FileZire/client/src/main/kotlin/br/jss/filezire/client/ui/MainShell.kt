@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Notifications
@@ -70,6 +71,8 @@ fun MainShell(app: AppController) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
                     when (val r = app.route) {
                         Route.Home -> HomeScreen(app)
+                        is Route.Category -> CategoryScreen(app, r.categoryId)
+                        is Route.AddFile -> AddFileScreen(app, r.categoryId)
                         is Route.Product -> ProductScreen(app, r.productId)
                         is Route.Version -> VersionDetailScreen(app, r.versionId)
                         is Route.NewVersion -> UploadWizardScreen(app, r.productId, r.draftVersionId)
@@ -152,13 +155,27 @@ private fun Sidebar(app: AppController, modifier: Modifier) {
             if (list == null) item { LoadView(categories) {} }
             else items(list, key = { it.id }) { cat ->
                 val open = expanded[cat.id] ?: false
+                val current = (app.route as? Route.Category)?.categoryId == cat.id || (app.route as? Route.AddFile)?.categoryId == cat.id
                 Row(
-                    Modifier.fillMaxWidth().clickable { expanded[cat.id] = !open }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth()
+                        .background(if (current) Palette.TealSoft else Color.Transparent)
+                        .clickable { expanded[cat.id] = true; app.navigate(Route.Category(cat.id)) }
+                        .padding(start = 4.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(if (open) Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(cat.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
+                    IconButton(onClick = { expanded[cat.id] = !open }, modifier = Modifier.size(32.dp)) {
+                        Icon(if (open) Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight, if (open) "Recolher" else "Expandir", Modifier.size(18.dp))
+                    }
+                    Text(
+                        cat.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (current) Palette.Teal else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                    )
+                    if (app.canPublish) {
+                        IconButton(onClick = { app.navigate(Route.AddFile(cat.id)) }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Outlined.Add, "Adicionar arquivo em ${cat.name}", Modifier.size(18.dp), tint = Palette.Teal)
+                        }
+                    }
                 }
                 if (open) {
                     val products = rememberLoad(cat.id, app.catalogChanged) { api.products(cat.id) }

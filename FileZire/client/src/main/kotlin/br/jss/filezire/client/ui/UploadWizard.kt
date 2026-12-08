@@ -72,7 +72,14 @@ class LocalFile(val path: String, val role: FileRole) {
 private val steps = listOf("Versão e arquivos", "Duplicidade", "Release notes", "Revisão", "Envio e publicação")
 
 @Composable
-fun UploadWizardScreen(app: AppController, productId: String, draftVersionId: String?) {
+fun UploadWizardScreen(
+    app: AppController,
+    productId: String,
+    draftVersionId: String?,
+    /** Dentro de "Adicionar arquivo" da categoria: o cabeçalho fica por conta da tela de fora. */
+    embedded: Boolean = false,
+    onStepChange: (Int) -> Unit = {},
+) {
     val api = app.api ?: return
     val data = rememberLoad(productId) {
         val product = api.product(productId)
@@ -92,6 +99,7 @@ fun UploadWizardScreen(app: AppController, productId: String, draftVersionId: St
         var error by remember { mutableStateOf<String?>(null) }
         var busy by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
+        LaunchedEffect(step) { onStepChange(step) }
 
         fun run(block: suspend () -> Unit) {
             busy = true; error = null
@@ -105,8 +113,10 @@ fun UploadWizardScreen(app: AppController, productId: String, draftVersionId: St
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            TextButton(onClick = { app.navigate(Route.Product(productId)) }) { Text("← ${category.name} / ${product.name}") }
-            Text("Nova versão de ${product.name}", style = MaterialTheme.typography.headlineSmall)
+            if (!embedded) {
+                TextButton(onClick = { app.navigate(Route.Product(productId)) }) { Text("← ${category.name} / ${product.name}") }
+                Text("Nova versão de ${product.name}", style = MaterialTheme.typography.headlineSmall)
+            }
             Stepper(step)
             ErrorBanner(error)
 
@@ -219,13 +229,13 @@ private fun FilesStep(app: AppController, number: String, onNumber: (String) -> 
     Section("Versão e arquivos") {
         OutlinedTextField(
             number, onNumber, label = { Text("Número da versão") }, singleLine = true, modifier = Modifier.width(320.dp),
-            supportingText = { if (semverHint) Text("Fora do padrão 1.2.3 — será aceito, mas ordenado por data", color = Palette.Amber) },
+            supportingText = { if (semverHint) Text("Fora do padrão 1.2.3 — será aceito, mas ordenado por data", color = Palette.Amber) else Text("ex.: 2.4.0 ou Rev. B") },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { add(app.filePicker("Arquivo(s) principal(is)", true), FileRole.MAIN) }) { Text("Adicionar arquivo principal") }
             OutlinedButton(onClick = { add(app.filePicker("Anexos (manuais, documentação)", true), FileRole.ATTACHMENT) }) { Text("Adicionar anexo") }
         }
-        if (files.isEmpty()) Text("Adicione pelo menos um arquivo principal (imagem, SDK, pacote…).", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (files.isEmpty()) Text("Adicione pelo menos um arquivo principal (imagem, SDK, pacote, PDF…).", color = MaterialTheme.colorScheme.onSurfaceVariant)
         files.toList().forEach { f ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.weight(1f)) {

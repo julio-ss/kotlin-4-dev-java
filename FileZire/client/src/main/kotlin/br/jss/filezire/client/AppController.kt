@@ -42,6 +42,8 @@ sealed interface AppScreen {
 /** Rotas dentro da tela principal. */
 sealed interface Route {
     data object Home : Route
+    data class Category(val categoryId: String) : Route
+    data class AddFile(val categoryId: String) : Route
     data class Product(val productId: String) : Route
     data class Version(val versionId: String) : Route
     data class NewVersion(val productId: String, val draftVersionId: String? = null) : Route
