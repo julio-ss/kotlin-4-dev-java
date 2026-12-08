@@ -8,6 +8,9 @@ import br.jss.filezire.server.auth.RefreshTokenStore
 import br.jss.filezire.server.auth.UserService
 import br.jss.filezire.server.catalog.CatalogService
 import br.jss.filezire.server.db.Db
+import br.jss.filezire.server.storage.BlobStorage
+import br.jss.filezire.server.storage.FileSystemBlobStorage
+import br.jss.filezire.server.version.VersionService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Clock
@@ -26,6 +29,8 @@ class Services(
     val auth = AuthService(db, hasher, jwt, refreshTokens, audit, clock)
     val users = UserService(db, hasher, refreshTokens, audit, clock)
     val catalog = CatalogService(db)
+    val storage: BlobStorage = FileSystemBlobStorage(config.storageDir)
+    val versions = VersionService(db, storage, audit, clock, config.partSize, config.minFreeBytes)
 }
 
 /** Executa código bloqueante (JDBC, disco) fora das threads de I/O do servidor. */

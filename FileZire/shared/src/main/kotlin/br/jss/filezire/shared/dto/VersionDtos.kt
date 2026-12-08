@@ -118,6 +118,31 @@ data class VersionDetailDto(
     val discontinuedAt: String?,
     val files: List<VersionFileDto>,
     val releaseNotes: ReleaseNotesDto,
+    /** Quantas vezes o release notes publicado foi corrigido pelo Admin. */
+    val releaseNotesRevision: Int = 0,
     /** Uploads ainda pendentes (só para rascunhos). */
     val pendingUploads: List<UploadTicket> = emptyList(),
 )
+
+/** Rascunho: autor ou Admin, sem motivo. Publicada: só Admin, com [reason] obrigatório (gera histórico). */
+@Serializable
+data class UpdateReleaseNotesRequest(
+    val notes: ReleaseNotesDto,
+    val reason: String? = null,
+)
+
+@Serializable
+data class ReleaseNotesRevisionDto(
+    val revision: Int,
+    val previous: ReleaseNotesDto,
+    val editedBy: String,
+    val editedAt: String,
+    val reason: String,
+)
+
+/** [reservation] permite publicar quando surgiu duplicidade depois da criação do rascunho. */
+@Serializable
+data class PublishRequest(val reservation: ReservationDto? = null)
+
+@Serializable
+data class DiscontinueRequest(val reason: String)
