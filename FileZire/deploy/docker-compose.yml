@@ -1,0 +1,42 @@
+# Implantação de referência: servidor FileZire + PostgreSQL.
+# 1) copie .env.example para .env e preencha os segredos
+# 2) docker compose up -d --build
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: filezire
+      POSTGRES_USER: filezire
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U filezire"]
+      interval: 10s
+      retries: 5
+
+  server:
+    build: ..
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      FILEZIRE_DB_URL: jdbc:postgresql://db:5432/filezire
+      FILEZIRE_DB_USER: filezire
+      FILEZIRE_DB_PASSWORD: ${DB_PASSWORD}
+      FILEZIRE_JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env}
+      FILEZIRE_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?defina ADMIN_PASSWORD no .env}
+      # TLS direto no servidor (opcional; alternativa: proxy reverso na frente)
+      FILEZIRE_TLS_KEYSTORE: ${TLS_KEYSTORE:-}
+      FILEZIRE_TLS_KEYSTORE_PASSWORD: ${TLS_KEYSTORE_PASSWORD:-}
+    ports:
+      - "${PORT:-8080}:8080"
+      - "8443:8443"
+    volumes:
+      # arquivos: aponte para um disco grande (imagens de 20 GB+)
+      - ${STORAGE_PATH:-./storage}:/data
+      - ./certs:/certs:ro
+
+volumes:
+  pgdata:

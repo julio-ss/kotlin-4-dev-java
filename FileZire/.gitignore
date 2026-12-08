@@ -48,3 +48,5 @@ bin/
 data/
 *.local.conf
 
+deploy/.env
+deploy/storage/
