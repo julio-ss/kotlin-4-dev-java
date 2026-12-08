@@ -159,6 +159,7 @@ class ApiClient(
     suspend fun categories(): List<CategoryDto> = get("/categories")
     suspend fun products(categoryId: String, includeInactive: Boolean = false): List<ProductDto> =
         get("/categories/$categoryId/products" + if (includeInactive) "?includeInactive=true" else "")
+    suspend fun product(id: String): ProductDto = get("/products/$id")
     suspend fun versions(productId: String): List<VersionSummaryDto> = get("/products/$productId/versions")
     suspend fun version(id: String): VersionDetailDto = get("/versions/$id")
     suspend fun revisions(id: String): List<ReleaseNotesRevisionDto> = get("/versions/$id/release-notes/revisions")
