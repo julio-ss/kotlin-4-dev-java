@@ -4,6 +4,12 @@ import br.jss.filezire.server.auth.AUTH_ACCESS
 import br.jss.filezire.server.auth.adminUserRoutes
 import br.jss.filezire.server.auth.authRoutes
 import br.jss.filezire.server.catalog.catalogRoutes
+import br.jss.filezire.server.admin.searchAndAuditRoutes
+import br.jss.filezire.server.notification.notificationRoutes
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.pingPeriod
+import io.ktor.server.websocket.timeout
+import kotlin.time.Duration.Companion.seconds
 import br.jss.filezire.server.upload.downloadRoutes
 import br.jss.filezire.server.upload.uploadRoutes
 import br.jss.filezire.server.version.versionRoutes
@@ -37,6 +43,10 @@ fun Application.fileZireModule(services: Services) {
     install(CallLogging) { level = Level.INFO }
     install(DefaultHeaders) { header("X-Content-Type-Options", "nosniff") }
     install(PartialContent)
+    install(WebSockets) {
+        pingPeriod = 30.seconds
+        timeout = 90.seconds
+    }
     installErrorHandling()
 
     install(Authentication) {
@@ -60,5 +70,7 @@ fun Application.fileZireModule(services: Services) {
         versionRoutes(services.versions)
         uploadRoutes(services.uploads)
         downloadRoutes(services.db, services.storage)
+        notificationRoutes(services.notifications, services.hub)
+        searchAndAuditRoutes(services.search, services.auditQuery)
     }
 }

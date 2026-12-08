@@ -7,6 +7,7 @@ import br.jss.filezire.server.catalog.toUuid
 import br.jss.filezire.server.db.Blobs
 import br.jss.filezire.server.db.Categories
 import br.jss.filezire.server.db.Db
+import br.jss.filezire.server.db.Locks
 import br.jss.filezire.server.db.NotificationType
 import br.jss.filezire.server.db.Products
 import br.jss.filezire.server.db.ReleaseNotes
@@ -72,6 +73,8 @@ class VersionService(
     }
 
     fun create(user: UserPrincipal, req: CreateVersionRequest): CreateVersionResponse = db.tx {
+        // Impede que a limpeza apague um blob órfão que este rascunho está reaproveitando.
+        exec("SELECT pg_advisory_xact_lock_shared(${Locks.BLOB_GC})")
         val productId = req.productId.toUuid("Produto")
         requireActiveProduct(productId)
         val number = Validation.versionNumber(req.number)
@@ -230,7 +233,7 @@ class VersionService(
     fun publish(user: UserPrincipal, versionId: UUID, reservation: ReservationDto?) {
         val event = db.tx {
             // Publicações são serializadas: a checagem de conteúdo é global (entre produtos).
-            exec("SELECT pg_advisory_xact_lock($PUBLISH_LOCK)")
+            exec("SELECT pg_advisory_xact_lock(${Locks.PUBLISH})")
             val row = (Versions innerJoin Products).selectAll().where { Versions.id eq versionId }.forUpdate().singleOrNull()
                 ?: throw ApiException.notFound("Versão")
             ensureOwnerOrAdmin(row, user)
@@ -268,7 +271,7 @@ class VersionService(
                 it[lastActivityAt] = now
             }
             audit.log(user.id, "VERSION_PUBLISHED", "version", versionId, mapOf("number" to row[Versions.number]))
-            VersionEvent(NotificationType.PUBLISHED, versionId, row[Products.categoryId].value, row[Products.name], row[Versions.number], user.displayName)
+            VersionEvent(NotificationType.PUBLISHED, versionId, row[Products.categoryId].value, row[Products.name], row[Versions.number], user.id, user.displayName)
                 .also { e -> listeners.forEach { it.inTransaction(e) } }
         }
         listeners.forEach { it.afterCommit(event) }
@@ -288,7 +291,7 @@ class VersionService(
                 it[discontinuedAt] = now
             }
             audit.log(user.id, "VERSION_DISCONTINUED", "version", versionId, mapOf("reason" to why))
-            VersionEvent(NotificationType.DISCONTINUED, versionId, row[Products.categoryId].value, row[Products.name], row[Versions.number], user.displayName, why)
+            VersionEvent(NotificationType.DISCONTINUED, versionId, row[Products.categoryId].value, row[Products.name], row[Versions.number], user.id, user.displayName, why)
                 .also { e -> listeners.forEach { it.inTransaction(e) } }
         }
         listeners.forEach { it.afterCommit(event) }
@@ -344,7 +347,6 @@ class VersionService(
 
     companion object {
         val DRAFT_TTL: Duration = Duration.ofDays(7)
-        private const val PUBLISH_LOCK = 7_340_001L
     }
 }
 

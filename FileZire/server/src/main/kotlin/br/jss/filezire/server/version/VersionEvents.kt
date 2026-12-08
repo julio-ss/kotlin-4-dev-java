@@ -9,6 +9,7 @@ data class VersionEvent(
     val categoryId: UUID,
     val productName: String,
     val versionNumber: String,
+    val actorId: UUID,
     val actorName: String,
     val reason: String? = null,
 )
