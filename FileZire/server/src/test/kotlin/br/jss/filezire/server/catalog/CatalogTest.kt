@@ -20,6 +20,7 @@ import java.time.Duration
 import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class CatalogTest {
 
@@ -81,17 +82,25 @@ class CatalogTest {
     }
 
     @Test
-    fun `only admin manages categories and products, names are unique`() = env.test { client ->
+    fun `publisher creates products, only admin edits them and manages categories, names are unique`() = env.test { client ->
         env.createUser("admin", Role.ADMIN)
         env.createUser("pub", Role.PUBLISHER)
+        env.createUser("leitor", Role.READER)
         val pub = client.login("pub")
         val admin = client.login("admin")
         val sdk = env.categoryId("sdk").toString()
 
-        assertEquals(HttpStatusCode.Forbidden, client.post("/products") { auth(pub); json(SaveProductRequest(sdk, "SDK X")) }.status)
+        assertEquals(HttpStatusCode.Forbidden, client.post("/products") { auth(client.login("leitor")); json(SaveProductRequest(sdk, "SDK Y")) }.status)
+        val byPub = client.post("/products") { auth(pub); json(SaveProductRequest(sdk, "SDK P", active = false)) }
+        assertEquals(HttpStatusCode.Created, byPub.status)
+        val pubProduct = byPub.body<ProductDto>()
+        assertTrue(pubProduct.active, "publicador não cria produto inativo")
+        assertEquals(HttpStatusCode.Forbidden, client.put("/products/${pubProduct.id}") { auth(pub); json(SaveProductRequest(sdk, "SDK P2")) }.status)
+        assertEquals(HttpStatusCode.Forbidden, client.post("/categories") { auth(pub); json(SaveCategoryRequest("Outra", "outra", false)) }.status)
+
         val created = client.post("/products") { auth(admin); json(SaveProductRequest(sdk, "SDK X", "desc")) }
         assertEquals(HttpStatusCode.Created, created.status)
-        assertEquals(HttpStatusCode.Conflict, client.post("/products") { auth(admin); json(SaveProductRequest(sdk, "sdk x")) }.status)
+        assertEquals(HttpStatusCode.Conflict, client.post("/products") { auth(pub); json(SaveProductRequest(sdk, "sdk x")) }.status)
 
         val cat = client.post("/categories") { auth(admin); json(SaveCategoryRequest("Firmware", "firmware", true)) }
         assertEquals(HttpStatusCode.Created, cat.status)

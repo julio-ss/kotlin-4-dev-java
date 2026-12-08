@@ -46,7 +46,6 @@ import br.jss.filezire.client.userMessage
 import br.jss.filezire.shared.ConflictType
 import br.jss.filezire.shared.ErrorCode
 import br.jss.filezire.shared.FileRole
-import br.jss.filezire.shared.SemVer
 import br.jss.filezire.shared.dto.CreateVersionRequest
 import br.jss.filezire.shared.dto.DuplicateConflict
 import br.jss.filezire.shared.dto.FileDescriptor
@@ -223,13 +222,12 @@ private fun FilesStep(app: AppController, number: String, onNumber: (String) -> 
             }
         }
     }
-    val semverHint = number.isNotBlank() && SemVer.parse(number.trim()) == null
     val ready = number.isNotBlank() && files.any { it.role == FileRole.MAIN } && files.all { it.sha256 != null }
 
     Section("Versão e arquivos") {
         OutlinedTextField(
-            number, onNumber, label = { Text("Número da versão") }, singleLine = true, modifier = Modifier.width(320.dp),
-            supportingText = { if (semverHint) Text("Fora do padrão 1.2.3 — será aceito, mas ordenado por data", color = Palette.Amber) else Text("ex.: 2.4.0 ou Rev. B") },
+            number, onNumber, label = { Text("Nome da versão") }, singleLine = true, modifier = Modifier.width(420.dp),
+            supportingText = { Text("ex.: 2.4.0, Rev. B ou Manual de instalação 2026") },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { add(app.filePicker("Arquivo(s) principal(is)", true), FileRole.MAIN) }) { Text("Adicionar arquivo principal") }
@@ -268,7 +266,7 @@ private fun DuplicatesStep(
 ) {
     if (conflicts.isEmpty()) {
         Section("Duplicidade") {
-            Text("✓ Nenhuma duplicidade encontrada: o número de versão e o conteúdo dos arquivos são inéditos.", color = Palette.Teal)
+            Text("✓ Nenhuma duplicidade encontrada: o nome da versão e o conteúdo dos arquivos são inéditos.", color = Palette.Teal)
             NavButtons(onBack, "Continuar", true, onNext)
         }
         return
@@ -276,8 +274,8 @@ private fun DuplicatesStep(
     Section("Duplicidade encontrada") {
         conflicts.forEach { c ->
             val text = when (c.type) {
-                ConflictType.NUMBER -> "A versão ${c.versionNumber} já existe em ${c.productName}."
-                ConflictType.CONTENT -> "O arquivo \"${c.localFileName}\" é idêntico a \"${c.existingFileName}\" de ${c.productName} ${c.versionNumber}."
+                ConflictType.NUMBER -> "Já existe uma versão com o nome \"${c.versionNumber}\" em ${c.productName}."
+                ConflictType.CONTENT -> "O arquivo \"${c.localFileName}\" é idêntico a \"${c.existingFileName}\" de ${c.productName}, versão \"${c.versionNumber}\"."
             }
             Row(Modifier.fillMaxWidth().background(Palette.AmberSoft, RoundedCornerShape(6.dp)).padding(10.dp)) {
                 Text("⚠  $text", style = MaterialTheme.typography.bodyMedium)

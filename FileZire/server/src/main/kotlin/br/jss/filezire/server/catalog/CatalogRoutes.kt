@@ -31,6 +31,13 @@ fun Route.catalogRoutes(catalog: CatalogService) {
             call.respond(io { catalog.versions(id, call.user) })
         }
     }
+    // Publicador também cadastra produto (ao adicionar arquivo numa categoria); editar/desativar segue só com o Admin.
+    authorized(Role.ADMIN, Role.PUBLISHER) {
+        post("/products") {
+            val req = call.receive<SaveProductRequest>().let { if (call.user.role == Role.ADMIN) it else it.copy(active = true) }
+            call.respond(HttpStatusCode.Created, io { catalog.createProduct(req) })
+        }
+    }
     authorized(Role.ADMIN) {
         post("/categories") {
             val req = call.receive<SaveCategoryRequest>()
@@ -40,10 +47,6 @@ fun Route.catalogRoutes(catalog: CatalogService) {
             val id = call.parameters["id"].toUuidOrNotFound("Categoria")
             val req = call.receive<SaveCategoryRequest>()
             call.respond(io { catalog.updateCategory(id, req) })
-        }
-        post("/products") {
-            val req = call.receive<SaveProductRequest>()
-            call.respond(HttpStatusCode.Created, io { catalog.createProduct(req) })
         }
         put("/products/{id}") {
             val id = call.parameters["id"].toUuidOrNotFound("Produto")

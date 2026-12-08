@@ -280,7 +280,7 @@ fun SearchScreen(app: AppController, query: String) {
         Text("Busca: \"$query\"", style = MaterialTheme.typography.headlineSmall)
         LoadView(results) { list ->
             Section("${list.size} resultado(s)") {
-                if (list.isEmpty()) Text("Nada encontrado. A busca considera nome do produto, número da versão e o texto do release notes (sem diferenciar acentos).", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (list.isEmpty()) Text("Nada encontrado. A busca considera nome do produto, nome da versão e o texto do release notes (sem diferenciar acentos).", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 list.forEachIndexed { i, r ->
                     if (i > 0) HorizontalDivider()
                     Column(Modifier.fillMaxWidth().clickable { app.navigate(Route.Version(r.versionId)) }.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

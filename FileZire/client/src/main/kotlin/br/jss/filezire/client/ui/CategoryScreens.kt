@@ -63,7 +63,7 @@ fun CategoryScreen(app: AppController, categoryId: String) {
             }
             Section("Produtos (${products.size})") {
                 if (products.isEmpty()) Text(
-                    "Nenhum produto em ${category.name}." + if (app.isAdmin) " Use \"Adicionar arquivo\" para cadastrar o primeiro." else "",
+                    "Nenhum produto em ${category.name}." + if (app.canPublish) " Use \"Adicionar arquivo\" para cadastrar o primeiro." else "",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 products.forEachIndexed { i, p ->
@@ -102,7 +102,7 @@ private fun ProductRow(app: AppController, p: ProductDto) {
 }
 
 /**
- * "Adicionar arquivo" a partir da categoria: escolhe (ou, se Admin, cadastra) o produto
+ * "Adicionar arquivo" a partir da categoria: escolhe (ou cadastra) o produto
  * e segue no mesmo assistente da "Nova versão".
  */
 @Composable
@@ -130,12 +130,12 @@ fun AddFileScreen(app: AppController, categoryId: String) {
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (products.isNotEmpty()) ProductPicker(products, selected) { productId = it.id; step = 0 }
-                        if (app.isAdmin) OutlinedButton(onClick = { creating = true }) { Text("Novo produto") }
+                        OutlinedButton(onClick = { creating = true }) { Text("Novo produto") }
                     }
                     when {
-                        products.isEmpty() && !app.isAdmin -> Text(
-                            "Ainda não há produtos em ${category.name}. Peça a um administrador para cadastrar o produto ao qual o arquivo pertence.",
-                            color = Palette.Amber, style = MaterialTheme.typography.bodySmall,
+                        products.isEmpty() -> Text(
+                            "Ainda não há produtos em ${category.name}. Use \"Novo produto\" para cadastrar o produto ao qual o arquivo pertence.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                         )
                         selected == null -> Text(
                             "Escolha a qual produto o arquivo pertence (ex.: o terminal ou o sistema do manual).",

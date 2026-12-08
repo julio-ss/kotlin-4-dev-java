@@ -8,6 +8,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsOn
@@ -103,8 +104,8 @@ class UiTourIT {
 
             // assistente de nova versão
             click("Nova versão")
-            waitText("Número da versão")
-            field("Número da versão").performTextInput(number)
+            waitText("Nome da versão")
+            field("Nome da versão").performTextInput(number)
             click("Adicionar arquivo principal")
             waitHashed()
             save("wizard-1-arquivos")
@@ -136,8 +137,8 @@ class UiTourIT {
             waitText("Nova versão")
             save("produto-com-versao")
             click("Nova versão")
-            waitText("Número da versão")
-            field("Número da versão").performTextInput(number)
+            waitText("Nome da versão")
+            field("Nome da versão").performTextInput(number)
             click("Adicionar arquivo principal")
             waitHashed()
             click("Verificar duplicidade")
@@ -250,7 +251,14 @@ class UiTourIT {
     @Test
     fun addFileFromCategory() {
         assumeTrue(url != null, "FILEZIRE_IT_URL não definido")
-        adminApi().close() // garante a senha do admin definida
+        // Publicador (não Admin): cadastra o produto e envia o arquivo pela categoria.
+        val pubLogin = "pub" + System.currentTimeMillis().toString(36)
+        adminApi().use { api ->
+            runBlocking { api.createUser(br.jss.filezire.shared.dto.CreateUserRequest(pubLogin, "Paulo Publicador", br.jss.filezire.shared.Role.PUBLISHER, "temporaria-123")) }
+        }
+        runBlocking {
+            ApiClient(url!!, InMemoryTokenStore(), CIO.create()).use { it.login(pubLogin, "temporaria-123"); it.changePassword("temporaria-123", "publicador-123") }
+        }
         val dir = Files.createTempDirectory("fz-ui-add")
         val manual = dir.resolve("manual-pos-x9-rev-b.pdf").also { Files.write(it, Random.nextBytes(300 * 1024)) }
         val app = AppController(CoroutineScope(SupervisorJob() + Dispatchers.Default), dir)
@@ -258,7 +266,7 @@ class UiTourIT {
         val productName = "POS X9 " + System.currentTimeMillis().toString(36)
         runDesktopComposeUiTest(1280, 860) {
             setContent { FileZireTheme { if (app.screen == AppScreen.Main) MainShell(app) else LoginScreen(app) } }
-            runBlocking { app.connect(url!!, null); app.login("admin", adminPassword) }
+            runBlocking { app.connect(url!!, null); app.login(pubLogin, "publicador-123") }
             waitText("CATÁLOGO")
             // "+" ao lado de Manual na barra lateral
             onNode(androidx.compose.ui.test.hasContentDescription("Adicionar arquivo em Manual")).performClick()
@@ -270,9 +278,9 @@ class UiTourIT {
             field("Nome").performTextInput(productName)
             save("add-2-novo-produto")
             click("Cadastrar")
-            waitText("Número da versão")
+            waitText("Nome da versão")
             save("add-3-produto-escolhido")
-            field("Número da versão").performTextInput("Rev. B")
+            field("Nome da versão").performTextInput("Manual de instalação (Rev. B)")
             click("Adicionar arquivo principal")
             waitText("manual-pos-x9-rev-b.pdf"); waitText("KB · ", substring = true, timeout = 30_000)
             click("Verificar duplicidade")
@@ -291,6 +299,21 @@ class UiTourIT {
             waitText(productName)
             waitIdleLoad()
             save("add-6-categoria")
+            // mesmo arquivo com outro nome de versão: o conteúdo idêntico é acusado
+            click("Adicionar arquivo")
+            waitText("Adicionar arquivo em Manual")
+            waitIdleLoad()
+            if (onAllNodesWithText("Nome da versão").fetchSemanticsNodes().isEmpty()) {
+                click("Escolher produto…")
+                onAllNodesWithText(productName).onLast().performClick()
+            }
+            waitText("Nome da versão")
+            field("Nome da versão").performTextInput("Guia rápido 2026")
+            click("Adicionar arquivo principal")
+            waitText("KB · ", substring = true, timeout = 30_000)
+            click("Verificar duplicidade")
+            waitText("é idêntico a", substring = true)
+            save("add-7-mesmo-arquivo-outro-nome")
         }
     }
 

@@ -159,8 +159,31 @@ class VersionFlowTest {
             CreateVersionRequest(p, "1.0", emptyList()),
             CreateVersionRequest(p, "", listOf(file("a.zip", shaA))),
             CreateVersionRequest(p, "1.0", listOf(file("a.zip", shaA), file("A.ZIP", shaB))),
+            CreateVersionRequest(p, "Rev/B", listOf(file("a.zip", shaA))), // nome com caractere proibido em pasta
+            CreateVersionRequest(p, "x".repeat(65), listOf(file("a.zip", shaA))),
         )
         cases.forEach { assertEquals(HttpStatusCode.BadRequest, client.post("/versions") { auth(pub); json(it) }.status, it.toString()) }
+    }
+
+    @Test
+    fun `version name is free text, compared without case and content is still checked`() = env.test { client ->
+        val pubId = env.createUser("pub", Role.PUBLISHER)
+        val p = env.createProduct("Manual POS X9", "manual")
+        env.createVersion(p, "Manual de instalação (Rev. B)", pubId, files = listOf("manual.pdf" to shaA))
+        markUploaded(shaA)
+        val pub = client.login("pub")
+
+        // nome novo, mesmo arquivo: acusa conteúdo idêntico
+        val sameFile = client.post("/versions/check") { auth(pub); json(VersionCheckRequest(p.toString(), "Guia rápido, 2026", listOf(file("guia.pdf", shaA)))) }
+        assertEquals(HttpStatusCode.OK, sameFile.status)
+        assertEquals(listOf(ConflictType.CONTENT), sameFile.body<VersionCheckResponse>().conflicts.map { it.type })
+
+        // mesmo nome (outra caixa e espaços), arquivo novo: acusa o nome
+        val sameName = client.post("/versions/check") { auth(pub); json(VersionCheckRequest(p.toString(), "  manual de INSTALAÇÃO  (rev. b) ", listOf(file("novo.pdf", shaB)))) }
+        assertEquals(listOf(ConflictType.NUMBER), sameName.body<VersionCheckResponse>().conflicts.map { it.type })
+
+        val ok = client.post("/versions") { auth(pub); json(CreateVersionRequest(p.toString(), "Guia rápido, 2026", listOf(file("guia.pdf", shaB)))) }
+        assertEquals(HttpStatusCode.Created, ok.status)
     }
 
     @Test

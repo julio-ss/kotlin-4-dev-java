@@ -10,15 +10,14 @@ object Validation {
     const val MAX_NOTES_FIELD = 20_000
     const val MAX_FILES = 100
     const val MIN_REASON = 5
-    private val NUMBER = Regex("""^[\p{L}\p{N}._\-+ ]{1,64}$""")
+    /** Nome da versão: texto livre (ex.: "2.4.0", "Rev. B", "Manual de instalação (2026)"), sem os caracteres proibidos em pastas do Windows. */
     private val FORBIDDEN_CHARS = Regex("""[\\/:*?"<>|\p{Cntrl}]""")
     private val RESERVED_NAMES = Regex("""^(CON|PRN|AUX|NUL|COM\d|LPT\d)(\..*)?$""", RegexOption.IGNORE_CASE)
 
     fun versionNumber(raw: String): String {
-        val n = raw.trim()
-        if (!NUMBER.matches(n)) {
-            throw ApiException.validation("Número de versão inválido: use até 64 caracteres (letras, números, ponto, hífen, + e espaço)")
-        }
+        val n = raw.trim().replace(Regex("""\s+"""), " ")
+        if (n.isEmpty() || n.length > 64) throw ApiException.validation("Nome da versão deve ter de 1 a 64 caracteres")
+        if (FORBIDDEN_CHARS.containsMatchIn(n)) throw ApiException.validation("Nome da versão não pode conter \\ / : * ? \" < > |")
         return n
     }
 

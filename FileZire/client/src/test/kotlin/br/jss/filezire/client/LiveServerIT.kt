@@ -44,11 +44,13 @@ class LiveServerIT {
         assumeTrue(url != null, "FILEZIRE_IT_URL não definido")
         val suffix = System.currentTimeMillis().toString(36)
         val admin = ApiClient(url!!, InMemoryTokenStore(), CIO.create())
-        val initial = System.getenv("FILEZIRE_IT_ADMIN_PASSWORD") ?: "admin-dev-123"
-        val changed = "$initial-it"
-        // 1º acesso do admin inicial exige troca de senha; em execuções seguintes já vale a nova.
-        runCatching { admin.login("admin", initial) }.onFailure { admin.login("admin", changed) }
-        if (admin.currentUser!!.mustChangePassword) admin.changePassword(initial, changed)
+        // Mesma regra do UiTourIT: FILEZIRE_IT_ADMIN_PASSWORD é a senha final do admin; num banco novo,
+        // o 1º acesso troca a senha inicial do servidor de dev por ela.
+        val password = System.getenv("FILEZIRE_IT_ADMIN_PASSWORD") ?: "admin-dev-123-it"
+        if (runCatching { admin.login("admin", password) }.isFailure) {
+            admin.login("admin", "admin-dev-123")
+            admin.changePassword("admin-dev-123", password)
+        }
 
         // publicador novo: senha temporária + troca obrigatória
         admin.createUser(CreateUserRequest("pub$suffix", "Publicador $suffix", Role.PUBLISHER, "temporaria-123"))
