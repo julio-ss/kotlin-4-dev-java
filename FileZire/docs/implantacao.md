@@ -25,6 +25,7 @@ Os arquivos ficam em `FILEZIRE_STORAGE_DIR/blobs/ab/cd/<sha256>`. Um conteúdo i
 | `FILEZIRE_DB_PASSWORD` | não | vazio | |
 | `FILEZIRE_JWT_SECRET` | sim | — | no mínimo 32 bytes aleatórios (`openssl rand -base64 48`). Se mudar, todos precisam fazer login de novo. |
 | `FILEZIRE_STORAGE_DIR` | não | `data` | pasta dos arquivos |
+| `FILEZIRE_TEMP_DIR` | não | `<STORAGE_DIR>/tmp` | envios em andamento. Precisa ficar em disco local quando `STORAGE_DIR` é uma pasta sincronizada |
 | `FILEZIRE_ADMIN_LOGIN` | não | `admin` | admin criado na primeira partida, só se ainda não existir nenhum admin |
 | `FILEZIRE_ADMIN_PASSWORD` | na 1ª partida | — | senha inicial do admin. A troca é obrigatória no primeiro acesso. |
 | `FILEZIRE_PORT` | não | 8080 (8443 com TLS) | |
@@ -70,6 +71,16 @@ curl http://localhost:8080/health   # {"status":"ok"}
 ```
 
 Depois rode `filezire.exe install` e `filezire.exe start`. Proteja o XML com permissão de leitura só para administradores, porque ele contém segredos.
+
+## Arquivos numa pasta do OneDrive/SharePoint
+
+O servidor pode gravar os arquivos publicados numa pasta sincronizada pelo OneDrive. Assim, o conteúdo também fica no SharePoint. O servidor FileZire continua necessário: o link do SharePoint **não** substitui o endereço do servidor no cliente.
+
+- Defina `FILEZIRE_STORAGE_DIR` como a pasta sincronizada (ex.: `C:\Users\<usuário>\OneDrive - Empresa\SERVIDOR`).
+- Defina `FILEZIRE_TEMP_DIR` como uma pasta local fora do OneDrive. Isso evita sincronizar partes temporárias.
+- Nunca coloque o banco de dados PostgreSQL dentro do OneDrive.
+- Na pasta, marque "Sempre manter neste dispositivo". Arquivos que existem só na nuvem atrasam o primeiro download.
+- Limitações: o espaço disponível passa a ser a cota do OneDrive/SharePoint (o limite por arquivo é de 250 GB). Se a sincronização estiver pendente, os arquivos já são servidos pelo FileZire normalmente, mas ainda não aparecem no SharePoint.
 
 ## HTTPS e acesso externo
 
