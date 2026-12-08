@@ -196,7 +196,7 @@ Erros no formato `{ "codigo": "...", "mensagem": "...", "detalhes": {...} }`; o 
 ## 10. Testes
 
 - **Servidor — unidade:** duplicidade, ressalva, ciclo de vida, ordenação SemVer, permissões.
-- **Servidor — integração:** `ktor-server-test-host` + PostgreSQL via Testcontainers: upload em partes, retomada, hash divergente, publicação concorrente, RBAC por rota, descontinuação, notificações e WebSocket.
+- **Servidor — integração:** `ktor-server-test-host` + PostgreSQL real via embedded-postgres (zonky; não exige Docker): upload em partes, retomada, hash divergente, publicação concorrente, RBAC por rota, descontinuação, notificações e WebSocket.
 - **Cliente — unidade:** ViewModels e motor de transferência contra servidor fake, com quedas de conexão e partes corrompidas.
 - **E2E manual (roteiro):** instalar MSI → login → upload de arquivo de 10 GB → derrubar rede → retomar → publicar → notificação recebida por outro usuário.
 
