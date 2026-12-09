@@ -47,8 +47,8 @@ class Services(
     val auditQuery = AuditService(db)
     val cleanup = CleanupService(db, storage, clock)
 
-    /** Tarefas periódicas. Chamado só pelo servidor real, não pelos testes. */
-    fun startBackgroundJobs() {
+    /** Tarefas periódicas. Chamado só pelo servidor real, não pelos testes. Fechar = parar as tarefas. */
+    fun startBackgroundJobs(): AutoCloseable {
         val log = LoggerFactory.getLogger("br.jss.filezire.server.jobs")
         val scheduler = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "filezire-cleanup").apply { isDaemon = true } }
         scheduler.scheduleWithFixedDelay({
@@ -58,6 +58,7 @@ class Services(
                 log.error("Falha na limpeza periódica", e)
             }
         }, 1, 6 * 60, TimeUnit.MINUTES)
+        return AutoCloseable { scheduler.shutdownNow() }
     }
 }
 

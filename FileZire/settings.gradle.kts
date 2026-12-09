@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "FileZire"
 
-include(":shared", ":server", ":client")
+include(":shared", ":server", ":client", ":host")

@@ -15,6 +15,9 @@ class Db(val dataSource: DataSource) {
     // Sem repetição automática: cada operação de negócio roda uma vez e falha de forma explícita.
     val database: Database = Database.connect(dataSource, databaseConfig = DatabaseConfig { defaultMaxAttempts = 1 })
 
+    /** Fecha o pool de conexões (desligar o servidor sem encerrar o processo). */
+    fun close() { (dataSource as? AutoCloseable)?.close() }
+
     fun migrate() {
         Flyway.configure()
             .dataSource(dataSource)

@@ -22,6 +22,9 @@ class EventHub {
 
     fun connected(userId: UUID): Int = sessions[userId]?.size ?: 0
 
+    /** Usuários com o FileZire aberto agora → nº de janelas/PCs conectados. */
+    fun connectedUsers(): Map<UUID, Int> = sessions.mapValues { it.value.size }.filterValues { it > 0 }
+
     fun push(userId: UUID, notification: NotificationDto?, unread: Long) {
         val text = AppJson.encodeToString(ServerEvent.serializer(), ServerEvent(notification, unread))
         // trySend não bloqueia: cliente lento perde o evento em tempo real, mas recebe as pendências ao reconectar.
