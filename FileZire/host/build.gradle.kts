@@ -33,6 +33,13 @@ dependencies {
     testImplementation(compose.uiTest)
 }
 
+// O servidor só roda no Windows: deixa de fora o PostgreSQL de Linux/Mac (~150 MB a menos no instalador).
+configurations.matching { it.name == "runtimeClasspath" }.configureEach {
+    listOf("darwin-amd64", "linux-amd64", "linux-amd64-alpine").forEach {
+        exclude(group = "io.zonky.test.postgres", module = "embedded-postgres-binaries-$it")
+    }
+}
+
 kotlin {
     jvmToolchain(17)
 }
