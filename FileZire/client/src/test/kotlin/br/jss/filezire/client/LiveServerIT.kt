@@ -71,7 +71,7 @@ class LiveServerIT {
         val desc = FileDescriptor("terminal-$suffix.img", sha, content.size.toLong())
 
         assertTrue(pub.check(product.id, "2.4.0", listOf(desc)).conflicts.isEmpty())
-        val created = pub.createVersion(CreateVersionRequest(product.id, "2.4.0", listOf(desc)))
+        val created = pub.createVersion(CreateVersionRequest(product.id, "2.4.0", listOf(desc), releaseType = br.jss.filezire.shared.ReleaseType.PRODUCTION))
         val ticket = created.uploads.single()
         pub.saveReleaseNotes(created.versionId, ReleaseNotesDto(news = "- Suporte a NFC"))
         val item = TransferItem("t", TransferKind.UPLOAD, "IT", desc.name, file.toString(), desc.size, sha, uploadId = ticket.uploadId,
@@ -81,11 +81,11 @@ class LiveServerIT {
         assertEquals(unreadBefore + 1, admin.unreadCount(), "assinante da categoria recebe aviso")
 
         // mesmo número e mesmo conteúdo em outro rascunho: bloqueado sem ressalva
-        val dup = assertFailsWith<ApiFailure> { pub.createVersion(CreateVersionRequest(product.id, "2.4.0", listOf(desc))) }
+        val dup = assertFailsWith<ApiFailure> { pub.createVersion(CreateVersionRequest(product.id, "2.4.0", listOf(desc), releaseType = br.jss.filezire.shared.ReleaseType.PRODUCTION)) }
         assertEquals(ErrorCode.DUPLICATE_CONFLICT, dup.code)
         assertEquals(setOf(ConflictType.NUMBER, ConflictType.CONTENT), dup.error!!.conflicts.map { it.type }.toSet())
         // com ressalva: aceito, e o conteúdo já existente não é reenviado
-        val again = pub.createVersion(CreateVersionRequest(product.id, "2.4.1", listOf(desc), ReservationDto("Reempacotamento do mesmo build para o lote B")))
+        val again = pub.createVersion(CreateVersionRequest(product.id, "2.4.1", listOf(desc), ReservationDto("Reempacotamento do mesmo build para o lote B"), releaseType = br.jss.filezire.shared.ReleaseType.PRODUCTION))
         assertEquals(null, again.uploads.single().uploadId)
         pub.deleteDraft(again.versionId)
 

@@ -12,6 +12,7 @@ data class NotificationDto(
     val versionId: String,
     val productName: String,
     val versionNumber: String,
+    val releaseType: br.jss.filezire.shared.ReleaseType = br.jss.filezire.shared.ReleaseType.PRODUCTION,
     val categoryId: String,
     val categoryName: String,
     /** Quem publicou ou descontinuou. */

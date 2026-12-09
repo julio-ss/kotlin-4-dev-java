@@ -87,9 +87,10 @@ fun ProductScreen(app: AppController, productId: String) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        MonoText(v.number, Modifier.width(160.dp), size = 15)
+                        // Nome inteiro, sem quebrar nem cortar: ocupa o espaço que sobrar na linha.
+                        MonoText(v.number, Modifier.weight(1f), size = 15)
+                        ReleaseTypeChip(v.releaseType)
                         StatusChip(v.status, v.duplicateWithReservation)
-                        Spacer(Modifier.weight(1f))
                         Text(
                             if (v.status == VersionStatus.DRAFT) "rascunho de ${v.createdBy}" else "${formatDate(v.publishedAt)} · ${v.publishedBy}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -118,10 +119,14 @@ fun VersionDetailScreen(app: AppController, versionId: String) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             TextButton(onClick = { app.navigate(Route.Product(v.productId)) }) { Text("← ${v.categoryName} / ${v.productName}") }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(v.productName, style = MaterialTheme.typography.headlineSmall)
-                MonoText(v.number, size = 22)
-                StatusChip(v.status, v.reservationNote != null)
-                Spacer(Modifier.weight(1f))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(v.productName, style = MaterialTheme.typography.headlineSmall)
+                    MonoText(v.number, size = 20)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ReleaseTypeChip(v.releaseType)
+                        StatusChip(v.status, v.reservationNote != null)
+                    }
+                }
                 VersionActions(app, v, onDialog = { dialog = it }, act = ::act)
             }
             ErrorBanner(error)
@@ -170,6 +175,17 @@ fun VersionDetailScreen(app: AppController, versionId: String) {
                 onConfirm = { reason -> dialog = null; act { api.discontinue(v.id, reason) } },
                 onDismiss = { dialog = null },
             )
+            "release-type" -> {
+                val to = if (v.releaseType == br.jss.filezire.shared.ReleaseType.TEST) br.jss.filezire.shared.ReleaseType.PRODUCTION else br.jss.filezire.shared.ReleaseType.TEST
+                ReasonDialog(
+                    "Marcar ${v.number} como ${releaseTypeName(to)}",
+                    "Os arquivos não mudam; só a classificação da versão. A mudança fica registrada na auditoria com o motivo.",
+                    "Marcar como ${releaseTypeName(to)}", 5,
+                    fieldLabel = if (to == br.jss.filezire.shared.ReleaseType.PRODUCTION) "Motivo (ex.: homologado no lote piloto)" else "Motivo",
+                    onConfirm = { reason -> dialog = null; act { api.changeReleaseType(v.id, to, reason) } },
+                    onDismiss = { dialog = null },
+                )
+            }
             "delete" -> ConfirmDialog(
                 "Excluir rascunho", "O rascunho ${v.number} e os envios pendentes serão descartados.", "Excluir",
                 onConfirm = { dialog = null; act { api.deleteDraft(v.id); app.navigate(Route.Product(v.productId)) } },
@@ -189,6 +205,11 @@ private fun VersionActions(app: AppController, v: VersionDetailDto, onDialog: (S
         if (v.status == VersionStatus.DRAFT && app.canPublish) {
             Button(onClick = { app.navigate(Route.NewVersion(v.productId, v.id)) }) { Text("Continuar rascunho") }
             OutlinedButton(onClick = { onDialog("delete") }) { Text("Excluir") }
+        }
+        if (v.status != VersionStatus.DRAFT && app.isAdmin) {
+            OutlinedButton(onClick = { onDialog("release-type") }) {
+                Text(if (v.releaseType == br.jss.filezire.shared.ReleaseType.TEST) "Marcar como Produção" else "Marcar como Teste")
+            }
         }
         if (v.status == VersionStatus.PUBLISHED && app.isAdmin) {
             OutlinedButton(onClick = { onDialog("discontinue") }) { Text("Descontinuar") }
@@ -291,7 +312,7 @@ private fun EditNotesDialog(initial: ReleaseNotesDto, onDismiss: () -> Unit, onS
         text = {
             Column(Modifier.width(640.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ReleaseNotesForm(notes, required = false) { notes = it }
-                androidx.compose.material3.OutlinedTextField(reason, { reason = it }, label = { Text("Motivo da correção (obrigatório)") }, modifier = Modifier.fillMaxWidth())
+                SpellTextField(reason, { reason = it }, label = { Text("Motivo da correção (obrigatório)") }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = { TextButton(onClick = { onSave(notes, reason.trim()) }, enabled = reason.trim().length >= 5) { Text("Salvar correção") } },

@@ -50,6 +50,7 @@ object Versions : UUIDTable("versions") {
     val productId = reference("product_id", Products)
     val number = varchar("number", 64)
     val status = enumerationByName("status", 16, VersionStatus::class)
+    val releaseType = enumerationByName("release_type", 16, br.jss.filezire.shared.ReleaseType::class).default(br.jss.filezire.shared.ReleaseType.PRODUCTION)
     val createdBy = reference("created_by", Users)
     val createdAt = timestampWithTimeZone("created_at").defaultExpression(CurrentTimestampWithTimeZone)
     val lastActivityAt = timestampWithTimeZone("last_activity_at").defaultExpression(CurrentTimestampWithTimeZone)

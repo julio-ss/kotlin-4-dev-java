@@ -2,6 +2,7 @@ package br.jss.filezire.client.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -90,6 +91,7 @@ fun UploadWizardScreen(
         var step by remember { mutableStateOf(if (draftVersionId != null) 4 else 0) }
         var versionId by remember { mutableStateOf(draftVersionId) }
         var number by remember { mutableStateOf("") }
+        var releaseType by remember { mutableStateOf<br.jss.filezire.shared.ReleaseType?>(null) }
         val files = remember { mutableStateListOf<LocalFile>() }
         var conflicts by remember { mutableStateOf<List<DuplicateConflict>>(emptyList()) }
         var reservationOn by remember { mutableStateOf(false) }
@@ -120,7 +122,7 @@ fun UploadWizardScreen(
             ErrorBanner(error)
 
             when (step) {
-                0 -> FilesStep(app, number, { number = it }, files, onNext = {
+                0 -> FilesStep(app, number, { number = it }, releaseType, { releaseType = it }, files, onNext = {
                     run {
                         conflicts = api.check(productId, number.trim(), files.map { it.descriptor() }).conflicts
                         reservationOn = false
@@ -146,6 +148,7 @@ fun UploadWizardScreen(
                     Section("Revisão") {
                         Labeled("Produto", "${category.name} / ${product.name}")
                         Labeled("Versão", number.trim())
+                        Labeled("Tipo", releaseType?.let(::releaseTypeName))
                         Labeled("Arquivos", files.joinToString("\n") { "${it.name} (${formatBytes(it.size)})" + if (it.role == FileRole.ATTACHMENT) " · anexo" else "" })
                         if (conflicts.isNotEmpty()) Labeled("Duplicidade com ressalva", reservationNote.trim())
                         HorizontalDivider()
@@ -159,7 +162,7 @@ fun UploadWizardScreen(
                     NavButtons(onBack = { step = 2 }, nextLabel = if (busy) "Criando…" else "Criar e enviar", nextEnabled = !busy, onNext = {
                         run {
                             val reservation = if (conflicts.isNotEmpty()) ReservationDto(reservationNote.trim()) else null
-                            val created = api.createVersion(CreateVersionRequest(productId, number.trim(), files.map { it.descriptor() }, reservation))
+                            val created = api.createVersion(CreateVersionRequest(productId, number.trim(), files.map { it.descriptor() }, reservation, releaseType = releaseType))
                             api.saveReleaseNotes(created.versionId, notes)
                             val label = "${product.name} ${number.trim()}"
                             created.uploads.filter { it.uploadId != null }.forEach { t ->
@@ -211,7 +214,16 @@ private fun NavButtons(onBack: (() -> Unit)?, nextLabel: String, nextEnabled: Bo
 }
 
 @Composable
-private fun FilesStep(app: AppController, number: String, onNumber: (String) -> Unit, files: MutableList<LocalFile>, onNext: () -> Unit, busy: Boolean) {
+private fun FilesStep(
+    app: AppController,
+    number: String,
+    onNumber: (String) -> Unit,
+    releaseType: br.jss.filezire.shared.ReleaseType?,
+    onReleaseType: (br.jss.filezire.shared.ReleaseType) -> Unit,
+    files: MutableList<LocalFile>,
+    onNext: () -> Unit,
+    busy: Boolean,
+) {
     val scope = rememberCoroutineScope()
     fun add(paths: List<String>, role: FileRole) {
         paths.filter { p -> files.none { it.path == p } }.forEach { p ->
@@ -222,16 +234,30 @@ private fun FilesStep(app: AppController, number: String, onNumber: (String) -> 
             }
         }
     }
-    val ready = number.isNotBlank() && files.any { it.role == FileRole.MAIN } && files.all { it.sha256 != null }
+    val ready = number.isNotBlank() && releaseType != null && files.any { it.role == FileRole.MAIN } && files.all { it.sha256 != null }
 
     Section("Versão e arquivos") {
         OutlinedTextField(
             number, onNumber, label = { Text("Nome da versão") }, singleLine = true, modifier = Modifier.width(420.dp),
             supportingText = { Text("ex.: 2.4.0, Rev. B ou Manual de instalação 2026") },
         )
+        // Sem valor pré-marcado: quem publica precisa dizer, conscientemente, se é Produção ou Teste.
+        Text("Tipo da versão", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            br.jss.filezire.shared.ReleaseType.entries.forEach { t ->
+                Row(
+                    Modifier.selectable(selected = releaseType == t, role = androidx.compose.ui.semantics.Role.RadioButton) { onReleaseType(t) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.RadioButton(selected = releaseType == t, onClick = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (t == br.jss.filezire.shared.ReleaseType.PRODUCTION) "Produção — liberada para uso em campo" else "Teste — homologação, não usar em campo")
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { add(app.filePicker("Arquivo(s) principal(is)", true), FileRole.MAIN) }) { Text("Adicionar arquivo principal") }
-            OutlinedButton(onClick = { add(app.filePicker("Anexos (manuais, documentação)", true), FileRole.ATTACHMENT) }) { Text("Adicionar anexo") }
+            OutlinedButton(onClick = { scope.launch { add(app.filePicker("Arquivo(s) principal(is)", true), FileRole.MAIN) } }) { Text("Adicionar arquivo principal") }
+            OutlinedButton(onClick = { scope.launch { add(app.filePicker("Anexos (manuais, documentação)", true), FileRole.ATTACHMENT) } }) { Text("Adicionar anexo") }
         }
         if (files.isEmpty()) Text("Adicione pelo menos um arquivo principal (imagem, SDK, pacote, PDF…).", color = MaterialTheme.colorScheme.onSurfaceVariant)
         files.toList().forEach { f ->
@@ -290,7 +316,7 @@ private fun DuplicatesStep(
         CheckRow("Duplicidade com ressalva", reservationOn, onReservation)
         if (reservationOn) {
             val len = note.trim().length
-            OutlinedTextField(
+            SpellTextField(
                 note, onNote, label = { Text("Observação (por que publicar mesmo assim)") }, minLines = 3, modifier = Modifier.fillMaxWidth(),
                 supportingText = { Text("$len/${ReservationDto.MIN_NOTE_LENGTH} caracteres no mínimo", color = if (len >= ReservationDto.MIN_NOTE_LENGTH) Palette.Teal else Palette.Amber) },
             )
@@ -303,11 +329,11 @@ private fun DuplicatesStep(
 fun ReleaseNotesForm(notes: ReleaseNotesDto, required: Boolean, onChange: (ReleaseNotesDto) -> Unit) {
     val star = if (required) " *" else ""
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(notes.news, { onChange(notes.copy(news = it)) }, label = { Text("Novidades$star") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(notes.fixes, { onChange(notes.copy(fixes = it)) }, label = { Text("Correções$star") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(notes.knownIssues, { onChange(notes.copy(knownIssues = it)) }, label = { Text("Problemas conhecidos") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(notes.compatibility, { onChange(notes.copy(compatibility = it)) }, label = { Text("Compatibilidade") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(notes.freeText, { onChange(notes.copy(freeText = it)) }, label = { Text("Observações") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+        SpellTextField(notes.news, { onChange(notes.copy(news = it)) }, label = { Text("Novidades$star") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+        SpellTextField(notes.fixes, { onChange(notes.copy(fixes = it)) }, label = { Text("Correções$star") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+        SpellTextField(notes.knownIssues, { onChange(notes.copy(knownIssues = it)) }, label = { Text("Problemas conhecidos") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+        SpellTextField(notes.compatibility, { onChange(notes.copy(compatibility = it)) }, label = { Text("Compatibilidade") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+        SpellTextField(notes.freeText, { onChange(notes.copy(freeText = it)) }, label = { Text("Observações") }, minLines = 2, modifier = Modifier.fillMaxWidth())
         if (required) Text("* preencha pelo menos um dos dois. Use \"- item\" para listas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -352,7 +378,7 @@ private fun SendAndPublishStep(app: AppController, versionId: String, reservatio
             ErrorBanner(error)
             if (needsReservation) {
                 Text("Surgiu uma duplicidade depois da criação do rascunho. Informe a ressalva para publicar.", color = Palette.Amber)
-                OutlinedTextField(note, { note = it }, label = { Text("Observação da ressalva") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                SpellTextField(note, { note = it }, label = { Text("Observação da ressalva") }, minLines = 2, modifier = Modifier.fillMaxWidth())
             }
             val ready = v.pendingUploads.isEmpty()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -391,8 +417,8 @@ private fun MissingUploads(app: AppController, v: VersionDetailDto, tracked: Set
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${t.fileName} (${formatBytes(t.size)})", modifier = Modifier.weight(1f))
             OutlinedButton(onClick = {
-                val path = app.filePicker("Selecione ${t.fileName}", false).firstOrNull() ?: return@OutlinedButton
                 scope.launch {
+                    val path = app.filePicker("Selecione ${t.fileName}", false).firstOrNull() ?: return@launch
                     error = null
                     val p = Paths.get(path)
                     val sha = runCatching { if (Files.size(p) == t.size) FileHasher.sha256(p) else null }.getOrNull()

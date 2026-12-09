@@ -1,5 +1,7 @@
 package br.jss.filezire.client
 
+import br.jss.filezire.client.ui.releaseTypeName
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +68,8 @@ class AppController(
     private val settingsStore = SettingsStore(dataDir.resolve("settings.json"))
 
     /** Escolha de arquivos (diálogo nativo). Substituível em testes. */
-    var filePicker: (title: String, multiple: Boolean) -> List<String> = { title, multiple -> br.jss.filezire.client.ui.chooseFiles(title, null, multiple) }
+    /** Caixa "Abrir" padrão do Windows; os testes trocam por uma lista fixa. */
+    var filePicker: suspend (title: String, multiple: Boolean) -> List<String> = { title, multiple -> br.jss.filezire.client.platform.NativeFileDialog.openFiles(title, multiple) }
     var settings by mutableStateOf(settingsStore.load())
         private set
 
@@ -259,7 +262,7 @@ class AppController(
 }
 
 fun NotificationDto.toToast() = when (kind) {
-    NotificationKind.PUBLISHED -> DesktopToast("Nova versão: $productName $versionNumber", "$categoryName · publicada por $actor", versionId)
+    NotificationKind.PUBLISHED -> DesktopToast("Nova versão: $productName $versionNumber (${releaseTypeName(releaseType)})", "$categoryName · publicada por $actor", versionId)
     NotificationKind.DISCONTINUED -> DesktopToast("Versão retirada: $productName $versionNumber", "Motivo: ${reason ?: "—"}", versionId)
 }
 

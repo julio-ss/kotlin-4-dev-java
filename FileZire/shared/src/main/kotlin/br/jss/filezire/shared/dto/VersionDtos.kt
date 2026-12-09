@@ -2,6 +2,7 @@ package br.jss.filezire.shared.dto
 
 import br.jss.filezire.shared.ConflictType
 import br.jss.filezire.shared.FileRole
+import br.jss.filezire.shared.ReleaseType
 import br.jss.filezire.shared.VersionStatus
 import kotlinx.serialization.Serializable
 
@@ -50,6 +51,8 @@ data class CreateVersionRequest(
     val number: String,
     val files: List<FileDescriptor>,
     val reservation: ReservationDto? = null,
+    /** Obrigatório: Produção ou Teste (nulo é recusado pelo servidor). */
+    val releaseType: ReleaseType? = null,
 )
 
 /** Um ticket por arquivo. [uploadId] nulo = conteúdo já existe no servidor, nada a enviar. */
@@ -87,6 +90,7 @@ data class VersionSummaryDto(
     val publishedBy: String?,
     val publishedAt: String?,
     val duplicateWithReservation: Boolean,
+    val releaseType: ReleaseType = ReleaseType.PRODUCTION,
 )
 
 @Serializable
@@ -107,6 +111,7 @@ data class VersionDetailDto(
     val categoryName: String,
     val number: String,
     val status: VersionStatus,
+    val releaseType: ReleaseType = ReleaseType.PRODUCTION,
     val createdBy: String,
     val publishedBy: String?,
     val publishedAt: String?,
@@ -146,3 +151,7 @@ data class PublishRequest(val reservation: ReservationDto? = null)
 
 @Serializable
 data class DiscontinueRequest(val reason: String)
+
+/** Admin reclassifica a versão (ex.: build de teste aprovado para produção); [reason] obrigatório. */
+@Serializable
+data class ChangeReleaseTypeRequest(val releaseType: ReleaseType, val reason: String)

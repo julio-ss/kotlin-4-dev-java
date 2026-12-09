@@ -143,6 +143,7 @@ class NotificationService(
                 versionId = it[Versions.id].value.toString(),
                 productName = it[Products.name],
                 versionNumber = it[Versions.number],
+                releaseType = it[Versions.releaseType],
                 categoryId = it[Categories.id].value.toString(),
                 categoryName = it[Categories.name],
                 actor = actorId?.value?.let { id -> names[id] } ?: "?",

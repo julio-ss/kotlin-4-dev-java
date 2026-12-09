@@ -10,6 +10,7 @@ import br.jss.filezire.server.login
 import br.jss.filezire.shared.ApiError
 import br.jss.filezire.shared.ConflictType
 import br.jss.filezire.shared.ErrorCode
+import br.jss.filezire.shared.ReleaseType
 import br.jss.filezire.shared.Role
 import br.jss.filezire.shared.VersionStatus
 import br.jss.filezire.shared.dto.CreateVersionRequest
@@ -31,6 +32,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.http.HttpStatusCode
 import org.jetbrains.exposed.sql.insertIgnore
+import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.update
 import br.jss.filezire.server.db.ReleaseNotes
 import java.util.UUID
@@ -62,7 +64,7 @@ class VersionFlowTest {
         val p = env.createProduct("SO Terminal X")
         val pub = client.login("pub")
 
-        val created = client.post("/versions") { auth(pub); json(CreateVersionRequest(p.toString(), "2.4.0", listOf(file("imagem.zip", shaA)))) }
+        val created = client.post("/versions") { auth(pub); json(CreateVersionRequest(p.toString(), "2.4.0", listOf(file("imagem.zip", shaA)), releaseType = ReleaseType.PRODUCTION)) }
         assertEquals(HttpStatusCode.Created, created.status)
         val res = created.body<CreateVersionResponse>()
         assertNotNull(res.uploads.single().uploadId, "conteúdo novo precisa de upload")
@@ -87,11 +89,45 @@ class VersionFlowTest {
     }
 
     @Test
+    fun `release type is required, shown everywhere and only admin reclassifies with reason`() = env.test { client ->
+        env.createUser("admin", Role.ADMIN)
+        env.createUser("pub", Role.PUBLISHER)
+        val p = env.createProduct("SO Terminal X")
+        val pub = client.login("pub")
+        val admin = client.login("admin")
+
+        val missing = client.post("/versions") { auth(pub); json(CreateVersionRequest(p.toString(), "3.0.0-rc1", listOf(file("rc.zip", shaA)))) }
+        assertEquals(HttpStatusCode.BadRequest, missing.status)
+        assertTrue("Produção ou de Teste" in missing.body<ApiError>().message)
+
+        val v = client.post("/versions") { auth(pub); json(CreateVersionRequest(p.toString(), "3.0.0-rc1", listOf(file("rc.zip", shaA)), releaseType = ReleaseType.TEST)) }
+            .body<CreateVersionResponse>().versionId
+        val draftChange = client.post("/versions/$v/release-type") { auth(admin); json(br.jss.filezire.shared.dto.ChangeReleaseTypeRequest(ReleaseType.PRODUCTION, "aprovado em campo")) }
+        assertEquals(HttpStatusCode.Conflict, draftChange.status, "rascunho não é reclassificado")
+        markUploaded(shaA)
+        client.put("/versions/$v/release-notes") { auth(pub); json(UpdateReleaseNotesRequest(notes)) }
+        assertEquals(ReleaseType.TEST, client.post("/versions/$v/publish") { auth(pub) }.body<VersionDetailDto>().releaseType)
+        val listed = client.get("/products/$p/versions") { auth(pub) }.body<List<br.jss.filezire.shared.dto.VersionSummaryDto>>().single()
+        assertEquals(ReleaseType.TEST, listed.releaseType)
+
+        val change = br.jss.filezire.shared.dto.ChangeReleaseTypeRequest(ReleaseType.PRODUCTION, "Homologado no lote piloto")
+        assertEquals(HttpStatusCode.Forbidden, client.post("/versions/$v/release-type") { auth(pub); json(change) }.status)
+        assertEquals(HttpStatusCode.BadRequest, client.post("/versions/$v/release-type") { auth(admin); json(change.copy(reason = "ok")) }.status)
+        val promoted = client.post("/versions/$v/release-type") { auth(admin); json(change) }
+        assertEquals(HttpStatusCode.OK, promoted.status)
+        assertEquals(ReleaseType.PRODUCTION, promoted.body<VersionDetailDto>().releaseType)
+        val audit = env.services.db.tx {
+            br.jss.filezire.server.db.AuditLog.selectAll().map { it[br.jss.filezire.server.db.AuditLog.action] }
+        }
+        assertTrue("VERSION_RELEASE_TYPE_CHANGED" in audit)
+    }
+
+    @Test
     fun `release notes optional for manuals`() = env.test { client ->
         env.createUser("pub", Role.PUBLISHER)
         val p = env.createProduct("Manual X", "manual")
         val pub = client.login("pub")
-        val v = client.post("/versions") { auth(pub); json(CreateVersionRequest(p.toString(), "1.0", listOf(file("m.pdf", shaA)))) }
+        val v = client.post("/versions") { auth(pub); json(CreateVersionRequest(p.toString(), "1.0", listOf(file("m.pdf", shaA)), releaseType = ReleaseType.PRODUCTION)) }
             .body<CreateVersionResponse>().versionId
         markUploaded(shaA)
         assertEquals(HttpStatusCode.OK, client.post("/versions/$v/publish") { auth(pub) }.status)
@@ -103,7 +139,7 @@ class VersionFlowTest {
         val p = env.createProduct("SO Terminal X")
         env.createVersion(p, "2.3.1", pubId)
         val pub = client.login("pub")
-        val req = CreateVersionRequest(p.toString(), " 2.3.1 ", listOf(file("nova.zip", shaB)))
+        val req = CreateVersionRequest(p.toString(), " 2.3.1 ", listOf(file("nova.zip", shaB)), releaseType = ReleaseType.PRODUCTION)
 
         val check = client.post("/versions/check") { auth(pub); json(VersionCheckRequest(req.productId, req.number, req.files)) }
         assertEquals(ConflictType.NUMBER, check.body<VersionCheckResponse>().conflicts.single().type)
@@ -133,7 +169,7 @@ class VersionFlowTest {
         markUploaded(shaA)
         val p = env.createProduct("SO Terminal X")
         val pub = client.login("pub")
-        val req = CreateVersionRequest(p.toString(), "1.0.0", listOf(file("copia.zip", shaA), file("novo.bin", shaB)))
+        val req = CreateVersionRequest(p.toString(), "1.0.0", listOf(file("copia.zip", shaA), file("novo.bin", shaB)), releaseType = ReleaseType.PRODUCTION)
 
         val conflict = client.post("/versions") { auth(pub); json(req) }.body<ApiError>().conflicts.single()
         assertEquals(ConflictType.CONTENT, conflict.type)
@@ -153,14 +189,14 @@ class VersionFlowTest {
         val p = env.createProduct("SO Terminal X").toString()
         val pub = client.login("pub")
         val cases = listOf(
-            CreateVersionRequest(p, "1.0", listOf(file("a.zip", shaA), file("b.zip", shaA))), // mesmo hash 2x
-            CreateVersionRequest(p, "1.0", listOf(file("..\\evil.zip", shaA))),
-            CreateVersionRequest(p, "1.0", listOf(file("a.zip", "xyz"))),
-            CreateVersionRequest(p, "1.0", emptyList()),
-            CreateVersionRequest(p, "", listOf(file("a.zip", shaA))),
-            CreateVersionRequest(p, "1.0", listOf(file("a.zip", shaA), file("A.ZIP", shaB))),
-            CreateVersionRequest(p, "Rev/B", listOf(file("a.zip", shaA))), // nome com caractere proibido em pasta
-            CreateVersionRequest(p, "x".repeat(65), listOf(file("a.zip", shaA))),
+            CreateVersionRequest(p, "1.0", listOf(file("a.zip", shaA), file("b.zip", shaA)), releaseType = ReleaseType.PRODUCTION), // mesmo hash 2x
+            CreateVersionRequest(p, "1.0", listOf(file("..\\evil.zip", shaA)), releaseType = ReleaseType.PRODUCTION),
+            CreateVersionRequest(p, "1.0", listOf(file("a.zip", "xyz")), releaseType = ReleaseType.PRODUCTION),
+            CreateVersionRequest(p, "1.0", emptyList(), releaseType = ReleaseType.PRODUCTION),
+            CreateVersionRequest(p, "", listOf(file("a.zip", shaA)), releaseType = ReleaseType.PRODUCTION),
+            CreateVersionRequest(p, "1.0", listOf(file("a.zip", shaA), file("A.ZIP", shaB)), releaseType = ReleaseType.PRODUCTION),
+            CreateVersionRequest(p, "Rev/B", listOf(file("a.zip", shaA)), releaseType = ReleaseType.PRODUCTION), // nome com caractere proibido em pasta
+            CreateVersionRequest(p, "x".repeat(65), listOf(file("a.zip", shaA)), releaseType = ReleaseType.PRODUCTION),
         )
         cases.forEach { assertEquals(HttpStatusCode.BadRequest, client.post("/versions") { auth(pub); json(it) }.status, it.toString()) }
     }
@@ -182,7 +218,7 @@ class VersionFlowTest {
         val sameName = client.post("/versions/check") { auth(pub); json(VersionCheckRequest(p.toString(), "  manual de INSTALAÇÃO  (rev. b) ", listOf(file("novo.pdf", shaB)))) }
         assertEquals(listOf(ConflictType.NUMBER), sameName.body<VersionCheckResponse>().conflicts.map { it.type })
 
-        val ok = client.post("/versions") { auth(pub); json(CreateVersionRequest(p.toString(), "Guia rápido, 2026", listOf(file("guia.pdf", shaB)))) }
+        val ok = client.post("/versions") { auth(pub); json(CreateVersionRequest(p.toString(), "Guia rápido, 2026", listOf(file("guia.pdf", shaB)), releaseType = ReleaseType.PRODUCTION)) }
         assertEquals(HttpStatusCode.Created, ok.status)
     }
 
@@ -194,8 +230,8 @@ class VersionFlowTest {
         env.createVersion(p, "1.0", ana, status = VersionStatus.DRAFT, files = listOf("x.zip" to shaA))
         env.createVersion(p, "0.9", ana, status = VersionStatus.DISCONTINUED)
         val bia = client.login("bia")
-        assertEquals(HttpStatusCode.Created, client.post("/versions") { auth(bia); json(CreateVersionRequest(p.toString(), "1.0", listOf(file("x.zip", shaA)))) }.status)
-        assertEquals(HttpStatusCode.Conflict, client.post("/versions") { auth(bia); json(CreateVersionRequest(p.toString(), "0.9", listOf(file("y.zip", shaB)))) }.status)
+        assertEquals(HttpStatusCode.Created, client.post("/versions") { auth(bia); json(CreateVersionRequest(p.toString(), "1.0", listOf(file("x.zip", shaA)), releaseType = ReleaseType.PRODUCTION)) }.status)
+        assertEquals(HttpStatusCode.Conflict, client.post("/versions") { auth(bia); json(CreateVersionRequest(p.toString(), "0.9", listOf(file("y.zip", shaB)), releaseType = ReleaseType.PRODUCTION)) }.status)
     }
 
     @Test
@@ -205,7 +241,7 @@ class VersionFlowTest {
         val user = UserPrincipal(pubId, "pub", "Pub", Role.PUBLISHER, false)
         val svc = env.services.versions
         val drafts = listOf(shaA, shaB).map { sha ->
-            UUID.fromString(svc.create(user, CreateVersionRequest(p.toString(), "3.0.0", listOf(file("$sha.zip", sha)))).versionId)
+            UUID.fromString(svc.create(user, CreateVersionRequest(p.toString(), "3.0.0", listOf(file("$sha.zip", sha)), releaseType = ReleaseType.PRODUCTION)).versionId)
                 .also { svc.updateReleaseNotes(user, it, notes, null) }
         }
         markUploaded(shaA, shaB)
@@ -232,7 +268,7 @@ class VersionFlowTest {
         env.createUser("ana", Role.PUBLISHER)
         env.createUser("bia", Role.PUBLISHER)
         val p = env.createProduct("SO Terminal X").toString()
-        val req = CreateVersionRequest(p, "1.0", listOf(file("a.zip", shaA)))
+        val req = CreateVersionRequest(p, "1.0", listOf(file("a.zip", shaA)), releaseType = ReleaseType.PRODUCTION)
 
         assertEquals(HttpStatusCode.Forbidden, client.post("/versions") { auth(client.login("leitor")); json(req) }.status)
         val v = client.post("/versions") { auth(client.login("ana")); json(req) }.body<CreateVersionResponse>().versionId
@@ -289,7 +325,7 @@ class VersionFlowTest {
     fun `author deletes own draft`() = env.test { client ->
         env.createUser("pub", Role.PUBLISHER)
         val pub = client.login("pub")
-        val v = client.post("/versions") { auth(pub); json(CreateVersionRequest(env.createProduct("X").toString(), "1.0", listOf(file("a.zip", shaA)))) }
+        val v = client.post("/versions") { auth(pub); json(CreateVersionRequest(env.createProduct("X").toString(), "1.0", listOf(file("a.zip", shaA)), releaseType = ReleaseType.PRODUCTION)) }
             .body<CreateVersionResponse>().versionId
         assertEquals(HttpStatusCode.NoContent, client.delete("/versions/$v") { auth(pub) }.status)
         assertEquals(HttpStatusCode.NotFound, client.get("/versions/$v") { auth(pub) }.status)
@@ -300,7 +336,7 @@ class VersionFlowTest {
         val pubId = env.createUser("pub", Role.PUBLISHER)
         val p = env.createProduct("SO Terminal X")
         val pub = client.login("pub")
-        val v = client.post("/versions") { auth(pub); json(CreateVersionRequest(p.toString(), "5.0", listOf(file("a.zip", shaA)))) }
+        val v = client.post("/versions") { auth(pub); json(CreateVersionRequest(p.toString(), "5.0", listOf(file("a.zip", shaA)), releaseType = ReleaseType.PRODUCTION)) }
             .body<CreateVersionResponse>().versionId
         client.put("/versions/$v/release-notes") { auth(pub); json(UpdateReleaseNotesRequest(notes)) }
         markUploaded(shaA)

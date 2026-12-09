@@ -63,6 +63,10 @@ object Palette {
     val BrickSoft = Color(0xFFF8E0DA)
     val Draft = Color(0xFF6B5FB5)
     val DraftSoft = Color(0xFFE8E5F7)
+    val Prod = Color(0xFF1F4E9C)
+    val ProdSoft = Color(0xFFDDE7F7)
+    val Test = Color(0xFF9A4D12)
+    val TestSoft = Color(0xFFF6E3D3)
 }
 
 private val colors = lightColorScheme(
@@ -131,6 +135,16 @@ fun StatusChip(status: VersionStatus, reservation: Boolean = false) {
         if (reservation) Chip("⚠ Ressalva", Palette.Amber, Palette.AmberSoft)
     }
 }
+
+/** Selo Produção/Teste: sempre ao lado do nome da versão. */
+@Composable
+fun ReleaseTypeChip(type: br.jss.filezire.shared.ReleaseType) = when (type) {
+    br.jss.filezire.shared.ReleaseType.PRODUCTION -> Chip("PRODUÇÃO", Palette.Prod, Palette.ProdSoft)
+    br.jss.filezire.shared.ReleaseType.TEST -> Chip("TESTE", Palette.Test, Palette.TestSoft)
+}
+
+fun releaseTypeName(type: br.jss.filezire.shared.ReleaseType) =
+    if (type == br.jss.filezire.shared.ReleaseType.PRODUCTION) "Produção" else "Teste"
 
 @Composable
 fun Chip(text: String, fg: Color, bg: Color) {
@@ -221,7 +235,7 @@ fun ReasonDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(explanation, style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(fieldLabel) }, minLines = 3, supportingText = {
+                SpellTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(fieldLabel) }, minLines = 3, supportingText = {
                     Text("${text.trim().length}/$minLength caracteres no mínimo")
                 })
             }

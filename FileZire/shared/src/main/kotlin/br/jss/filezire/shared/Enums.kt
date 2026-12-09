@@ -8,6 +8,10 @@ enum class Role { ADMIN, PUBLISHER, READER }
 @Serializable
 enum class VersionStatus { DRAFT, PUBLISHED, DISCONTINUED }
 
+/** Versão liberada para produção (campo) ou apenas para teste/homologação. */
+@Serializable
+enum class ReleaseType { PRODUCTION, TEST }
+
 @Serializable
 enum class FileRole { MAIN, ATTACHMENT }
 

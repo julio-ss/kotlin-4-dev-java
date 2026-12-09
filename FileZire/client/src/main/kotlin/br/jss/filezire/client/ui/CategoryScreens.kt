@@ -95,6 +95,7 @@ private fun ProductRow(app: AppController, p: ProductDto) {
             else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("última:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 MonoText(latest.number, size = 13)
+                ReleaseTypeChip(latest.releaseType)
                 StatusChip(latest.status, latest.duplicateWithReservation)
             }
         }
@@ -188,7 +189,7 @@ private fun NewProductDialog(categoryName: String, onDismiss: () -> Unit, onSave
         text = {
             Column(Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nome") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(desc, { desc = it }, label = { Text("Descrição (opcional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                SpellTextField(desc, { desc = it }, label = { Text("Descrição (opcional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 ErrorBanner(error)
             }
         },

@@ -80,8 +80,8 @@ class AdminFeaturesTest {
         val shaOrphan = "b".repeat(64)
         val shaYoung = "c".repeat(64)
 
-        val idle = UUID.fromString(svc.create(user, CreateVersionRequest(p.toString(), "1.0", listOf(FileDescriptor("a", "d".repeat(64), 1)))).versionId)
-        val active = UUID.fromString(svc.create(user, CreateVersionRequest(p.toString(), "2.0", listOf(FileDescriptor("b", "e".repeat(64), 1)))).versionId)
+        val idle = UUID.fromString(svc.create(user, CreateVersionRequest(p.toString(), "1.0", listOf(FileDescriptor("a", "d".repeat(64), 1)), releaseType = br.jss.filezire.shared.ReleaseType.PRODUCTION)).versionId)
+        val active = UUID.fromString(svc.create(user, CreateVersionRequest(p.toString(), "2.0", listOf(FileDescriptor("b", "e".repeat(64), 1)), releaseType = br.jss.filezire.shared.ReleaseType.PRODUCTION)).versionId)
         env.createVersion(p, "0.9", pubId, files = listOf("kept" to shaKept))
 
         val storage = env.services.storage
@@ -114,7 +114,7 @@ class AdminFeaturesTest {
         val pubId = env.createUser("pub", Role.PUBLISHER)
         val user = UserPrincipal(pubId, "pub", "Pub", Role.PUBLISHER, false)
         val p = env.createProduct("X", "manual")
-        env.services.versions.create(user, CreateVersionRequest(p.toString(), "1.0", listOf(FileDescriptor("a", "d".repeat(64), 1))))
+        env.services.versions.create(user, CreateVersionRequest(p.toString(), "1.0", listOf(FileDescriptor("a", "d".repeat(64), 1)), releaseType = br.jss.filezire.shared.ReleaseType.PRODUCTION))
         env.services.db.tx {
             UploadSessions.update { it[expiresAt] = OffsetDateTime.now(env.clock).minusMinutes(1) }
         }

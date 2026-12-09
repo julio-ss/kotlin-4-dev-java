@@ -56,6 +56,12 @@ fun Route.versionRoutes(versions: VersionService) {
         }
     }
     authorized(Role.ADMIN) {
+        post("/versions/{id}/release-type") {
+            val id = call.parameters["id"].toUuidOrNotFound("Versão")
+            val req = call.receive<br.jss.filezire.shared.dto.ChangeReleaseTypeRequest>()
+            io { versions.changeReleaseType(call.user, id, req.releaseType, req.reason) }
+            call.respond(io { versions.detail(id, call.user) })
+        }
         post("/versions/{id}/discontinue") {
             val id = call.parameters["id"].toUuidOrNotFound("Versão")
             val req = call.receive<DiscontinueRequest>()

@@ -42,7 +42,7 @@ class SearchService(private val db: Db) {
         val like = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         val sql = """
             WITH q AS (SELECT plainto_tsquery('portuguese', fz_normalize(?)) AS tq, '%' || fz_normalize(?) || '%' AS pat)
-            SELECT v.id, p.id AS pid, p.name AS pname, c.name AS cname, v.number, v.status, v.published_at,
+            SELECT v.id, p.id AS pid, p.name AS pname, c.name AS cname, v.number, v.status, v.release_type, v.published_at,
                    concat_ws(' · ', nullif(rn.news, ''), nullif(rn.fixes, ''), nullif(rn.known_issues, ''),
                              nullif(rn.compatibility, ''), nullif(rn.free_text, '')) AS notes,
                    ts_rank(rn.search, q.tq)
@@ -68,6 +68,7 @@ class SearchService(private val db: Db) {
                             versionNumber = rs.getString("number"),
                             status = VersionStatus.valueOf(rs.getString("status")),
                             publishedAt = rs.getObject("published_at", OffsetDateTime::class.java)?.toString(),
+                            releaseType = br.jss.filezire.shared.ReleaseType.valueOf(rs.getString("release_type")),
                             snippet = snippet(rs.getString("notes").orEmpty(), q),
                         )
                     )

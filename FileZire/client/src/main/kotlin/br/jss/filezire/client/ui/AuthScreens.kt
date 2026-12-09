@@ -120,7 +120,11 @@ fun SetupScreen(app: AppController) {
         OutlinedTextField(url, { url = it }, label = { Text("Endereço do servidor") }, singleLine = true, modifier = Modifier.fillMaxWidth().onEnter(::submit))
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(ca, { ca = it }, label = { Text("Certificado da CA interna (opcional)") }, singleLine = true, modifier = Modifier.weight(1f))
-            TextButton(onClick = { chooseFile("Certificado da CA", "*.cer;*.crt;*.pem")?.let { ca = it } }) { Text("Escolher") }
+            TextButton(onClick = {
+                scope.launch {
+                    br.jss.filezire.client.platform.NativeFileDialog.openFiles("Certificado da CA", false, "Certificados" to "*.cer;*.crt;*.pem").firstOrNull()?.let { ca = it }
+                }
+            }) { Text("Escolher") }
         }
         ErrorBanner(error)
         Button(onClick = ::submit, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Conectando…" else "Conectar") }
@@ -200,23 +204,4 @@ fun Modifier.onEnter(action: () -> Unit) = onPreviewKeyEvent {
     if (it.key == Key.Enter && it.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) { action(); true } else false
 }
 
-/** Diálogo nativo do Windows para escolher arquivo(s). */
-fun chooseFile(title: String, filter: String? = null, multiple: Boolean = false): String? =
-    chooseFiles(title, filter, multiple).firstOrNull()
 
-fun chooseFiles(title: String, filter: String? = null, multiple: Boolean = true): List<String> {
-    val dialog = FileDialog(null as Frame?, title, FileDialog.LOAD).apply {
-        isMultipleMode = multiple
-        filter?.let { file = it }
-        isVisible = true
-    }
-    return dialog.files.map { it.absolutePath }
-}
-
-fun chooseDirectory(title: String): String? {
-    val chooser = javax.swing.JFileChooser().apply {
-        dialogTitle = title
-        fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
-    }
-    return if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile.absolutePath else null
-}

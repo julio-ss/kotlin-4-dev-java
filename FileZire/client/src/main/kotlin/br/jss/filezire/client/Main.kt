@@ -79,6 +79,7 @@ fun main(args: Array<String>) {
             title = "FileZire",
             icon = remember { AppIconPainter() },
         ) {
+            LaunchedEffect(window) { br.jss.filezire.client.platform.NativeFileDialog.owner = window }
             FileZireTheme {
                 when (app.screen) {
                     AppScreen.Setup -> SetupScreen(app)

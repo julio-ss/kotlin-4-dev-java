@@ -66,7 +66,8 @@ class UiTourIT {
         val upload = dir.resolve("pos-x9-os-3.1.0.img").also { Files.write(it, Random.nextBytes(20 * 1024 * 1024)) }
         val app = AppController(CoroutineScope(SupervisorJob() + Dispatchers.Default), dir)
         app.filePicker = { _, _ -> listOf(upload.toString()) }
-        val number = "3.1." + (System.currentTimeMillis() / 1000 % 100000)
+        // nome longo: tem que aparecer inteiro na lista de versões
+        val number = "3.1." + (System.currentTimeMillis() / 1000 % 100000) + " build de homologação noturna"
 
         runDesktopComposeUiTest(1280, 860) {
             setContent {
@@ -106,6 +107,7 @@ class UiTourIT {
             click("Nova versão")
             waitText("Nome da versão")
             field("Nome da versão").performTextInput(number)
+            click("Teste — homologação, não usar em campo")
             click("Adicionar arquivo principal")
             waitHashed()
             save("wizard-1-arquivos")
@@ -117,7 +119,13 @@ class UiTourIT {
             click("Revisar") // deve estar desabilitado: release notes obrigatório
             save("wizard-3-notes-vazio")
             field("Novidades *").performTextInput("- Suporte a pagamento por aproximação (NFC)\n- Novo gerenciador de impressão")
-            field("Correções *").performTextInput("- Corrige travamento ao imprimir comprovante")
+            field("Correções *").performTextInput("- Corrige travamento na impresão do comprovante")
+            // corretor do Windows: "impresão" sublinhada (só quando o pt-BR do Windows está disponível)
+            if (runBlocking { br.jss.filezire.client.platform.SpellChecker.activeLanguage() }?.startsWith("pt") == true) {
+                waitUntil(timeoutMillis = 10_000) {
+                    onAllNodes(androidx.compose.ui.test.hasContentDescription("Erros de ortografia: impresão")).fetchSemanticsNodes().isNotEmpty()
+                }
+            }
             save("wizard-3-notes")
             click("Revisar")
             waitText("Criar e enviar")
@@ -130,7 +138,17 @@ class UiTourIT {
             click("Publicar versão")
             waitText("Release notes", substring = true)
             waitText("Publicada")
+            waitText("TESTE")
             save("versao-publicada")
+            // Admin promove o build de teste para produção, com motivo
+            click("Marcar como Produção")
+            waitText("Motivo (ex.: homologado no lote piloto)")
+            field("Motivo (ex.: homologado no lote piloto)").performTextInput("Homologado no lote piloto de 50 terminais")
+            save("versao-reclassificar")
+            onAllNodesWithText("Marcar como Produção").onLast().performClick()
+            waitText("PRODUÇÃO")
+            waitText("Marcar como Teste")
+            save("versao-producao")
 
             // duplicidade: mesmo número e mesmo arquivo de novo
             click("← Sistema Operacional / $productName")
@@ -139,6 +157,7 @@ class UiTourIT {
             click("Nova versão")
             waitText("Nome da versão")
             field("Nome da versão").performTextInput(number)
+            click("Produção — liberada para uso em campo")
             click("Adicionar arquivo principal")
             waitHashed()
             click("Verificar duplicidade")
@@ -281,6 +300,7 @@ class UiTourIT {
             waitText("Nome da versão")
             save("add-3-produto-escolhido")
             field("Nome da versão").performTextInput("Manual de instalação (Rev. B)")
+            click("Produção — liberada para uso em campo")
             click("Adicionar arquivo principal")
             waitText("manual-pos-x9-rev-b.pdf"); waitText("KB · ", substring = true, timeout = 30_000)
             click("Verificar duplicidade")
@@ -309,6 +329,7 @@ class UiTourIT {
             }
             waitText("Nome da versão")
             field("Nome da versão").performTextInput("Guia rápido 2026")
+            click("Produção — liberada para uso em campo")
             click("Adicionar arquivo principal")
             waitText("KB · ", substring = true, timeout = 30_000)
             click("Verificar duplicidade")

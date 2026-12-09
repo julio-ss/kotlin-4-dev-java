@@ -300,7 +300,7 @@ private fun ProductDialog(p: ProductDto?, onDismiss: () -> Unit, onSave: (String
         text = {
             Column(Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nome") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(desc, { desc = it }, label = { Text("Descrição") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                SpellTextField(desc, { desc = it }, label = { Text("Descrição") }, minLines = 2, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = { TextButton(onClick = { onSave(name.trim(), desc.trim()) }, enabled = name.isNotBlank()) { Text("Salvar") } },

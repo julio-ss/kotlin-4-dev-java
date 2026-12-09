@@ -78,6 +78,7 @@ class VersionService(
         val productId = req.productId.toUuid("Produto")
         requireActiveProduct(productId)
         val number = Validation.versionNumber(req.number)
+        val releaseType = req.releaseType ?: throw ApiException.validation("Informe se a versão é de Produção ou de Teste")
         val files = Validation.files(req.files)
         val conflicts = DuplicateChecker.check(productId, number, files)
         val note = if (conflicts.isEmpty()) null else Validation.reservation(req.reservation) ?: throw duplicateConflict(conflicts)
@@ -95,6 +96,7 @@ class VersionService(
         val versionId = Versions.insertAndGetId {
             it[Versions.productId] = productId
             it[Versions.number] = number
+            it[Versions.releaseType] = releaseType
             it[status] = VersionStatus.DRAFT
             it[createdBy] = user.id
             it[createdAt] = now
@@ -167,6 +169,7 @@ class VersionService(
             categoryName = row[Categories.name],
             number = row[Versions.number],
             status = row[Versions.status],
+            releaseType = row[Versions.releaseType],
             createdBy = names[row[Versions.createdBy].value] ?: "?",
             publishedBy = row[Versions.publishedBy]?.value?.let { names[it] },
             publishedAt = row[Versions.publishedAt]?.toString(),
@@ -295,6 +298,17 @@ class VersionService(
                 .also { e -> listeners.forEach { it.inTransaction(e) } }
         }
         listeners.forEach { it.afterCommit(event) }
+    }
+
+    /** Admin reclassifica Produção/Teste de uma versão já publicada (ou descontinuada), com motivo na auditoria. */
+    fun changeReleaseType(user: UserPrincipal, versionId: UUID, type: br.jss.filezire.shared.ReleaseType, reason: String) = db.tx {
+        val why = Validation.reason(reason, "mudança de tipo")
+        val row = Versions.selectAll().where { Versions.id eq versionId }.forUpdate().singleOrNull() ?: throw ApiException.notFound("Versão")
+        if (row[Versions.status] == VersionStatus.DRAFT) throw ApiException.invalidState("Rascunhos não são reclassificados: exclua e crie de novo")
+        val from = row[Versions.releaseType]
+        if (from == type) return@tx
+        Versions.update({ Versions.id eq versionId }) { it[Versions.releaseType] = type }
+        audit.log(user.id, "VERSION_RELEASE_TYPE_CHANGED", "version", versionId, mapOf("from" to from.name, "to" to type.name, "reason" to why))
     }
 
     /** Exclui um rascunho (autor ou Admin). Partes temporárias são descartadas; blobs órfãos ficam para a limpeza. */

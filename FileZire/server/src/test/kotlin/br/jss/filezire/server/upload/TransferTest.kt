@@ -44,7 +44,7 @@ class TransferTest {
 
     private suspend fun HttpClient.newVersion(t: TokenPair, declaredSha: String = sha256Hex(content), name: String = "imagem.zip"): CreateVersionResponse {
         val p = env.createProduct("Manual ${Random.nextInt()}", "manual")
-        return post("/versions") { auth(t); json(CreateVersionRequest(p.toString(), "1.0", listOf(FileDescriptor(name, declaredSha, content.size.toLong())))) }.body()
+        return post("/versions") { auth(t); json(CreateVersionRequest(p.toString(), "1.0", listOf(FileDescriptor(name, declaredSha, content.size.toLong())), releaseType = br.jss.filezire.shared.ReleaseType.PRODUCTION)) }.body()
     }
 
     @Test

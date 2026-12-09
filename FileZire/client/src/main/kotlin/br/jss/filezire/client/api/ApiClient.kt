@@ -173,6 +173,8 @@ class ApiClient(
         post("/versions/$versionId/publish", PublishRequest(reservation))
     suspend fun discontinue(versionId: String, reason: String): VersionDetailDto =
         post("/versions/$versionId/discontinue", DiscontinueRequest(reason))
+    suspend fun changeReleaseType(versionId: String, type: br.jss.filezire.shared.ReleaseType, reason: String): VersionDetailDto =
+        post("/versions/$versionId/release-type", br.jss.filezire.shared.dto.ChangeReleaseTypeRequest(type, reason))
     suspend fun deleteDraft(versionId: String) = authed(HttpMethod.Delete, "/versions/$versionId").okUnit()
     suspend fun search(q: String): List<SearchResultDto> = get("/search?q=${q.encodeURLParameter()}")
 

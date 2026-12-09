@@ -62,7 +62,7 @@ class NotificationTest {
         client.put("/subscriptions") { auth(pub); json(SubscriptionsDto(listOf(manual))) }
         assertEquals(listOf(manual), client.get("/subscriptions") { auth(ana) }.body<SubscriptionsDto>().categoryIds)
 
-        val v = client.post("/versions") { auth(pub); json(CreateVersionRequest(p.toString(), "1.0", listOf(FileDescriptor("m.pdf", "a".repeat(64), 1)))) }
+        val v = client.post("/versions") { auth(pub); json(CreateVersionRequest(p.toString(), "1.0", listOf(FileDescriptor("m.pdf", "a".repeat(64), 1)), releaseType = br.jss.filezire.shared.ReleaseType.PRODUCTION)) }
             .body<CreateVersionResponse>().versionId
         markUploaded("a".repeat(64))
         client.post("/versions/$v/publish") { auth(pub) }
@@ -102,7 +102,7 @@ class NotificationTest {
             assertNull(initial.notification)
             assertEquals(0, initial.unread)
 
-            val v = client.post("/versions") { auth(admin); json(CreateVersionRequest(p.toString(), "2.0", listOf(FileDescriptor("a.zip", "b".repeat(64), 1)))) }
+            val v = client.post("/versions") { auth(admin); json(CreateVersionRequest(p.toString(), "2.0", listOf(FileDescriptor("a.zip", "b".repeat(64), 1)), releaseType = br.jss.filezire.shared.ReleaseType.PRODUCTION)) }
                 .body<CreateVersionResponse>().versionId
             markUploaded("b".repeat(64))
             client.post("/versions/$v/publish") { auth(admin) }

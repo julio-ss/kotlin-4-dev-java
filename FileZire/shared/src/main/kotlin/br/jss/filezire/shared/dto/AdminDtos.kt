@@ -23,6 +23,7 @@ data class SearchResultDto(
     val versionNumber: String,
     val status: VersionStatus,
     val publishedAt: String?,
+    val releaseType: br.jss.filezire.shared.ReleaseType = br.jss.filezire.shared.ReleaseType.PRODUCTION,
     /** Trecho do release notes com os termos encontrados entre « ». */
     val snippet: String,
 )

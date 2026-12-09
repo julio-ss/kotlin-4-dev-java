@@ -194,4 +194,5 @@ fun ResultRow.toSummary(names: Map<UUID, String>) = VersionSummaryDto(
     publishedBy = this[Versions.publishedBy]?.value?.let { names[it] },
     publishedAt = this[Versions.publishedAt]?.toString(),
     duplicateWithReservation = this[Versions.duplicateReservation],
+    releaseType = this[Versions.releaseType],
 )

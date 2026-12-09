@@ -163,7 +163,8 @@ fun NotificationRow(n: NotificationDto, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (n.kind == NotificationKind.DISCONTINUED) Chip("⛔", Palette.Brick, Palette.BrickSoft)
+        ReleaseTypeChip(n.releaseType)
+        if (n.kind == NotificationKind.DISCONTINUED) { Spacer(Modifier.width(6.dp)); Chip("⛔", Palette.Brick, Palette.BrickSoft) }
     }
 }
 
@@ -201,7 +202,9 @@ fun PreferencesScreen(app: AppController) {
         }
         Section("Downloads") {
             Labeled("Pasta de destino", app.settings.downloadDir)
-            OutlinedButton(onClick = { chooseDirectory("Pasta de downloads")?.let { d -> app.updateSettings { it.copy(downloadDir = d) } } }) { Text("Alterar pasta") }
+            OutlinedButton(onClick = {
+                scope.launch { br.jss.filezire.client.platform.NativeFileDialog.openFolder("Pasta de downloads")?.let { d -> app.updateSettings { it.copy(downloadDir = d) } } }
+            }) { Text("Alterar pasta") }
         }
         Section("Sistema") {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -287,6 +290,7 @@ fun SearchScreen(app: AppController, query: String) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(r.productName, style = MaterialTheme.typography.titleSmall)
                             MonoText(r.versionNumber, size = 13)
+                            ReleaseTypeChip(r.releaseType)
                             StatusChip(r.status)
                             Text("${r.categoryName} · ${formatDate(r.publishedAt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
