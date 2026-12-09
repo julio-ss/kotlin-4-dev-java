@@ -31,8 +31,29 @@ class HostDirs(val root: Path) {
     }
 
     companion object {
+        private val localAppData: Path get() = Paths.get(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"))
+
+        /**
+         * Pasta própria dos dados. Nunca a de instalação (%LOCALAPPDATA%\FileZire Servidor): o MSI é dono dela e,
+         * ao atualizar com o servidor aberto, apaga o que estiver lá — banco e configurações iam junto.
+         */
         val default: HostDirs
-            get() = HostDirs(Paths.get(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "FileZire Servidor"))
+            get() = HostDirs(localAppData.resolve("FileZire Servidor Dados")).also { migrateFrom(localAppData.resolve("FileZire Servidor"), it.root) }
+
+        /** Itens de dados que a 1.0.x guardava dentro da pasta de instalação. */
+        private val LEGACY_ITEMS = listOf("pg", "settings.json", "jwt.secret", "upload-tmp", "arquivos")
+
+        /** Move os dados da pasta antiga para a nova, uma vez (só se a nova ainda não tem configurações). */
+        fun migrateFrom(old: Path, new: Path) {
+            if (Files.exists(new.resolve("settings.json"))) return
+            val items = LEGACY_ITEMS.map(old::resolve).filter(Files::exists)
+            if (items.isEmpty()) return
+            Files.createDirectories(new)
+            items.forEach { src ->
+                val dst = new.resolve(src.fileName.toString())
+                if (!Files.exists(dst)) runCatching { Files.move(src, dst) }
+            }
+        }
     }
 }
 

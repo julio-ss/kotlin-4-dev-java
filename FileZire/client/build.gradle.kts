@@ -44,7 +44,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "FileZire"
-            packageVersion = "1.0.0"
+            packageVersion = "1.0.1"
             description = "Repositório de imagens, SDKs e documentação técnica"
             vendor = "FileZire"
             // jdk.crypto.ec: TLS com curvas elípticas; java.naming/net.http: CIO + certificados; jdk.unsupported: JNA/coroutines

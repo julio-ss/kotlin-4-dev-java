@@ -30,6 +30,7 @@ class HostScreenTest {
             else { target = "http://127.0.0.1:$port"; FunnelResult.Ok }
         override fun disableFunnel() { target = null }
         override fun login(): String? = null
+        override fun rename(name: String): String? = null
     }
 
     private fun shoot(name: String, tailscale: FakeTailscale, online: Boolean) {

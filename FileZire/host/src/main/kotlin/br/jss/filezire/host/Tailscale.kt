@@ -41,7 +41,15 @@ interface Tailscale {
     fun disableFunnel()
     /** Inicia o login; devolve a URL de autenticação a abrir no navegador, se houver. */
     fun login(): String?
+    /** Troca o nome deste PC na rede Tailscale (primeira parte do endereço). Devolve a mensagem de erro, ou null se deu certo. */
+    fun rename(name: String): String?
 }
+
+/** Nome aceito pelo Tailscale/DNS: letras minúsculas, números e hífen, sem hífen nas pontas, até 63 caracteres. */
+fun isValidHostname(name: String) = Regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$").matches(name)
+
+/** Primeira parte do endereço, ex.: "pc-julio" em "pc-julio.tail1234.ts.net". */
+val TailscaleStatus.machineName get() = dnsName?.substringBefore('.')
 
 /** Usa o tailscale.exe instalado (CLI oficial). */
 class TailscaleCli(private val exe: Path? = find()) : Tailscale {
@@ -75,6 +83,22 @@ class TailscaleCli(private val exe: Path? = find()) : Tailscale {
         val exe = exe ?: return null
         val (_, out) = run(exe, listOf("login"), 20)
         return approvalUrl(out)
+    }
+
+    override fun rename(name: String): String? {
+        val exe = exe ?: return "Tailscale não instalado"
+        if (!isValidHostname(name)) return "Nome inválido: use letras minúsculas, números e hífen"
+        val (code, out) = run(exe, listOf("set", "--hostname=$name"), 20)
+        if (code != 0) return out.trim().ifEmpty { "tailscale set terminou com código $code" }
+        // O novo endereço leva alguns segundos para valer.
+        repeat(10) {
+            Thread.sleep(1500)
+            val current = status().machineName ?: return@repeat
+            if (current == name) return null
+            // Nome já usado por outra máquina da conta: o Tailscale acrescenta "-1", "-2"…
+            if (current.startsWith("$name-")) return "O nome \"$name\" já existe na sua conta Tailscale; ficou \"$current\". Remova a máquina antiga no painel do Tailscale e tente de novo."
+        }
+        return "O Tailscale não aplicou o nome. Se o nome deste PC foi trocado à mão no painel do Tailscale (login.tailscale.com/admin/machines), troque por lá para \"$name\"."
     }
 
     companion object {

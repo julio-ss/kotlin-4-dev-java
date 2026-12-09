@@ -55,7 +55,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "FileZire Servidor"
-            packageVersion = "1.0.0"
+            packageVersion = "1.0.2"
             description = "Servidor do FileZire"
             vendor = "FileZire"
             includeAllModules = true // Netty, JDBC, Hikari, PostgreSQL embutido: mais simples que listar módulos

@@ -35,7 +35,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import br.jss.filezire.client.AppController
 import br.jss.filezire.client.userMessage
@@ -157,10 +156,7 @@ fun LoginScreen(app: AppController) {
     }
     AuthFrame(app.settings.serverUrl) {
         OutlinedTextField(login, { login = it }, label = { Text("Login") }, singleLine = true, modifier = Modifier.fillMaxWidth().onEnter(::submit))
-        OutlinedTextField(
-            password, { password = it }, label = { Text("Senha") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().onEnter(::submit),
-        )
+        PasswordField(password, { password = it }, "Senha", Modifier.fillMaxWidth().onEnter(::submit))
         ErrorBanner(error)
         Button(onClick = ::submit, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Entrando…" else "Entrar") }
         TextButton(onClick = app::changeServer) { Text("Trocar servidor") }
@@ -190,10 +186,9 @@ fun ChangePasswordScreen(app: AppController) {
     }
     AuthFrame("Troca de senha obrigatória") {
         Text("Olá, ${app.user?.displayName}. Defina uma senha pessoal para continuar.", style = MaterialTheme.typography.bodyMedium)
-        val pw = PasswordVisualTransformation()
-        OutlinedTextField(current, { current = it }, label = { Text("Senha atual (temporária)") }, singleLine = true, visualTransformation = pw, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(new, { new = it }, label = { Text("Nova senha (mín. 10 caracteres)") }, singleLine = true, visualTransformation = pw, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(confirm, { confirm = it }, label = { Text("Confirmar nova senha") }, singleLine = true, visualTransformation = pw, modifier = Modifier.fillMaxWidth().onEnter(::submit))
+        PasswordField(current, { current = it }, "Senha atual (temporária)", Modifier.fillMaxWidth(), pasteable = true)
+        PasswordField(new, { new = it }, "Nova senha (mín. 10 caracteres)", Modifier.fillMaxWidth())
+        PasswordField(confirm, { confirm = it }, "Confirmar nova senha", Modifier.fillMaxWidth().onEnter(::submit))
         ErrorBanner(error)
         Button(onClick = ::submit, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Salvar e continuar") }
         TextButton(onClick = app::logout) { Text("Sair") }

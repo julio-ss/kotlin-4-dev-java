@@ -32,9 +32,10 @@ docker build -t filezire-server .                # imagem do servidor
 
 Enquanto o PC estiver ligado, o FileZire fica acessível de qualquer rede:
 
-1. Instale o `FileZire Servidor` (MSI, sem administrador). Ele guarda o banco em `%LOCALAPPDATA%\FileZire Servidor` e os arquivos na pasta escolhida em **Arquivos** (pode ser uma pasta do OneDrive/SharePoint).
+1. Instale o `FileZire Servidor` (MSI, sem administrador). Ele guarda o banco em `%LOCALAPPDATA%\FileZire Servidor Dados` (separado da pasta de instalação, que o MSI substitui) e os arquivos na pasta escolhida em **Arquivos** (pode ser uma pasta do OneDrive/SharePoint).
 2. Instale o [Tailscale](https://tailscale.com/download/windows) **só neste PC** e entre com uma conta Microsoft ou Google. Na primeira vez o painel pede para **liberar o Funnel** na conta (um clique no navegador).
 3. O painel mostra o endereço `https://<pc>.<tailnet>.ts.net` com o selo **respondendo**. Passe esse endereço aos usuários: eles instalam só o FileZire e informam o endereço na primeira tela.
+4. Para um endereço mais fácil, use **Trocar nome do endereço…** (ex.: `filezire` → `https://filezire.<tailnet>.ts.net`). O painel troca o nome do PC no Tailscale e religa o Funnel no novo endereço; quem já usava o antigo precisa informar o novo no FileZire.
 
 O painel mostra: online/desligado (também na cor do ícone da bandeja), conectados, envios e downloads em andamento, espaço livre e o registro. Fechar a janela mantém o servidor ligado; **Sair** pelo ícone da bandeja desliga. Opções: iniciar com o Windows, impedir a suspensão do PC enquanto online, acesso pela rede local, porta, e **Redefinir senha de um usuário** (acesso de emergência, inclusive do admin).
 

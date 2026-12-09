@@ -38,7 +38,6 @@ import br.jss.filezire.shared.dto.SaveProductRequest
 import br.jss.filezire.shared.dto.UpdateUserRequest
 import br.jss.filezire.shared.dto.UserDto
 import kotlinx.coroutines.launch
-import java.security.SecureRandom
 
 private val tabs = listOf("Usuários", "Categorias", "Produtos", "Assinaturas padrão", "Auditoria")
 
@@ -106,7 +105,7 @@ private fun UsersTab(app: AppController) {
 
     if (creating) UserDialog(null, onDismiss = { creating = false }) { login, name, role ->
         creating = false
-        val pw = temporaryPassword()
+        val pw = generateTemporaryPassword()
         act("Usuário criado") { api.createUser(CreateUserRequest(login, name, role, pw)); shownPassword = login to pw }
     }
     editing?.let { u ->
@@ -122,7 +121,7 @@ private fun UsersTab(app: AppController) {
             "Redefinir",
             onConfirm = {
                 resetting = null
-                val pw = temporaryPassword()
+                val pw = generateTemporaryPassword()
                 act("Senha redefinida") { api.updateUser(u.id, UpdateUserRequest(resetPassword = pw)); shownPassword = u.login to pw }
             },
             onDismiss = { resetting = null },
@@ -134,19 +133,13 @@ private fun UsersTab(app: AppController) {
             title = { Text("Senha temporária de $login") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MonoText(pw, size = 18)
+                    TemporaryPassword(pw)
                     Text("Entregue ao usuário por um canal seguro. Ela não será exibida de novo; no primeiro acesso a troca é obrigatória.", style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = { TextButton(onClick = { shownPassword = null }) { Text("OK") } },
         )
     }
-}
-
-private fun temporaryPassword(): String {
-    val chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
-    val rnd = SecureRandom()
-    return (1..14).map { chars[rnd.nextInt(chars.length)] }.joinToString("")
 }
 
 @Composable

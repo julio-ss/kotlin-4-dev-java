@@ -45,11 +45,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import br.jss.filezire.client.platform.NativeFileDialog
 import br.jss.filezire.client.platform.WindowsIntegration
 import br.jss.filezire.client.ui.Chip
+import br.jss.filezire.client.ui.CopyButton
+import br.jss.filezire.client.ui.PasswordField
+import br.jss.filezire.client.ui.generateTemporaryPassword
 import br.jss.filezire.client.ui.ErrorBanner
 import br.jss.filezire.client.ui.MonoText
 import br.jss.filezire.client.ui.Palette
@@ -146,7 +148,7 @@ private fun InitialPasswordBanner(password: String, onDismiss: () -> Unit) {
             MonoText("admin", size = 14)
             Text("  ·  senha inicial ", style = MaterialTheme.typography.bodyMedium)
             SelectionContainer { MonoText(password, size = 14) }
-            IconButton(onClick = { copyToClipboard(password) }) { Icon(Icons.Outlined.ContentCopy, "Copiar senha") }
+            CopyButton(password, "Copiar senha")
         }
         Text("Anote agora: ela não será mostrada de novo. No primeiro acesso pelo FileZire será pedida uma senha definitiva.", style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = onDismiss) { Text("Já anotei") }
@@ -194,6 +196,7 @@ private fun AddressesCard(c: HostController) {
                         else -> "Passe este endereço aos usuários: no FileZire, em \"Endereço do servidor\"."
                     }
                 )
+                RenameAddressButton(c, p.url)
             }
             is PublicAccess.Error -> {
                 ErrorBanner(p.message)
@@ -201,6 +204,55 @@ private fun AddressesCard(c: HostController) {
             }
         }
     }
+}
+
+@Composable
+private fun RenameAddressButton(c: HostController, url: String) {
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = true }) { Text("Trocar nome do endereço…") }
+    if (open) RenameAddressDialog(c, url) { open = false }
+}
+
+@Composable
+private fun RenameAddressDialog(c: HostController, url: String, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val host = url.removePrefix("https://")
+    val suffix = host.substringAfter('.', "")
+    val current = host.substringBefore('.')
+    var name by remember { mutableStateOf(if (current == "filezire") current else "filezire") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onClose() },
+        title = { Text("Nome do endereço") },
+        text = {
+            Column(Modifier.width(460.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Troca o nome deste PC no Tailscale, que é a primeira parte do endereço da internet.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    name, { name = it.lowercase().filter { ch -> ch in 'a'..'z' || ch.isDigit() || ch == '-' }.take(63) },
+                    label = { Text("Nome") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                )
+                MonoText("https://$name.$suffix", size = 13)
+                Text(
+                    "Quem já usa o endereço atual vai precisar informar o novo no FileZire (tela de entrada, \"Endereço do servidor\").",
+                    style = MaterialTheme.typography.bodySmall, color = Palette.Amber,
+                )
+                ErrorBanner(error)
+                if (busy) Text("Aplicando… pode levar até meio minuto.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy && isValidHostname(name) && name != current, onClick = {
+                scope.launch {
+                    busy = true; error = null
+                    error = c.renamePublicAddress(name)
+                    busy = false
+                    if (error == null) onClose()
+                }
+            }) { Text("Trocar") }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Cancelar") } },
+    )
 }
 
 @Composable
@@ -306,7 +358,8 @@ private fun ResetPasswordDialog(c: HostController, onClose: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedTextField(login, { login = it }, label = { Text("Login") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(pw, { pw = it }, label = { Text("Nova senha (mín. 10 caracteres)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                PasswordField(pw, { pw = it }, "Nova senha (mín. 10 caracteres)", Modifier.fillMaxWidth(), copyable = true)
+                if (!done) TextButton(onClick = { pw = generateTemporaryPassword() }) { Text("Gerar senha") }
                 ErrorBanner(error)
                 if (done) Text("Senha de $login redefinida.", color = Palette.Teal)
             }

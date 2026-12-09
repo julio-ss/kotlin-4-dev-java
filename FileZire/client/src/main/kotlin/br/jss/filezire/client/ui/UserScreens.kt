@@ -235,15 +235,14 @@ private fun ChangeOwnPasswordDialog(app: AppController, onClose: () -> Unit) {
     var confirm by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    val pw = androidx.compose.ui.text.input.PasswordVisualTransformation()
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onClose,
         title = { Text("Alterar minha senha") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.OutlinedTextField(current, { current = it }, label = { Text("Senha atual") }, singleLine = true, visualTransformation = pw)
-                androidx.compose.material3.OutlinedTextField(new, { new = it }, label = { Text("Nova senha (mín. 10 caracteres)") }, singleLine = true, visualTransformation = pw)
-                androidx.compose.material3.OutlinedTextField(confirm, { confirm = it }, label = { Text("Confirmar nova senha") }, singleLine = true, visualTransformation = pw)
+                PasswordField(current, { current = it }, "Senha atual")
+                PasswordField(new, { new = it }, "Nova senha (mín. 10 caracteres)")
+                PasswordField(confirm, { confirm = it }, "Confirmar nova senha")
                 ErrorBanner(error)
             }
         },

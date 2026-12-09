@@ -43,4 +43,11 @@ class TailscaleTest {
         assertEquals("https://login.tailscale.com/f/funnel?node=nXyZ123", TailscaleCli.approvalUrl(out))
         assertNull(TailscaleCli.approvalUrl("Available on the internet:\nhttps://pc-julio.tail1234.ts.net/"))
     }
+
+    @Test
+    fun `accepts only DNS-safe machine names`() {
+        listOf("filezire", "filezire-2", "a", "pc01").forEach { assertTrue(isValidHostname(it), it) }
+        listOf("", "-filezire", "filezire-", "FileZire", "file zire", "file.zire", "a".repeat(64)).forEach { assertFalse(isValidHostname(it), it) }
+        assertEquals("pc-julio", TailscaleStatus(true, "Running", "pc-julio.tail1234.ts.net").machineName)
+    }
 }

@@ -108,6 +108,22 @@ class HostController(
 
     fun retryPublic() = scope.launch { refreshPublic() }
 
+    /**
+     * Troca o nome do endereço da internet (ex.: "filezire" → https://filezire.<tailnet>.ts.net).
+     * O Funnel do nome antigo é desligado e religado no novo. Devolve a mensagem de erro, ou null.
+     * Os usuários precisam informar o novo endereço no FileZire.
+     */
+    suspend fun renamePublicAddress(name: String): String? {
+        publicAccess = PublicAccess.Checking
+        val error = withContext(Dispatchers.IO) {
+            tailscale.disableFunnel()
+            tailscale.rename(name)
+        }
+        lastReachable = null
+        refreshPublic()
+        return error
+    }
+
     suspend fun resetPassword(login: String, password: String) = host.resetPassword(login, password)
 
     private fun onServerState(s: ServerState) {
